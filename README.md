@@ -16,6 +16,7 @@ Skill 就是一份写给 agent 的说明书：装上以后，你说到相关的�
 | 想把一个视频、播客或者手机里的录音转成文字 | [get-biji](#get-biji) |
 | 被 Claude 封过号的电脑，想先备份、再把本机的 Claude 记录清干净 | [claude-cleanup](#claude-cleanup) |
 | Claude Code 一开局上下文就很大，想关掉用不上的工具和插件 | [claude-cleanup](#claude-cleanup) |
+| Claude Code、Codex、Antigravity 一开新会话就是几万 token，想知道花在哪、哪些能停 | [save-my-tokens](#save-my-tokens) |
 
 ## 安装
 
@@ -107,6 +108,25 @@ Claude Code 不能清理它自己正在用的 `~/.claude`，所以清理这一�
 **开局上下文瘦身（macOS、Windows 都行）。** Claude Code 每次开局都要先读一遍工具、MCP、skill、插件的说明，装多了白占上下文。它先实测开局占了多少、哪些近期没用过、各自关掉能省多少，跟你确认后只改 `~/.claude/settings.json` 里你同意的那几项，改之前先备份，每一项都能改回去，新开会话生效。
 
 这个 skill 只管本机清理，不能用来绕过封号、支付检查或平台风控。
+
+<a id="save-my-tokens"></a>
+### save-my-tokens：量清楚开局的几万 token 花在哪，再逐项定去留
+
+Claude Code、Codex、Antigravity（Google 的 Gemini 编程 agent，命令行叫 `agy`）每开一个新会话，第一次请求都要带上工具说明、系统提示、skill 清单、规则文件和 MCP 工具说明。装得多了，一句「你好」就是几万 token。
+
+它先在本机跑一个脚本，只读、不调模型：新会话的第一次请求实际带了多少 token、每一块各多大，取自 agent 自己记在日志里的用量，不是估的（Claude Code 和 Antigravity 有这个实测，Codex 的日志里没有）。再数出每个 skill、MCP、子代理近 30 天用了几次，哪些规则写了两遍，哪些开关写错了没生效。然后 agent 拿着报告和你一项项过，你同意的才改。
+
+- 改之前先备份，一条命令退回原样，回滚后逐个文件校验。
+- 「30 天没用过」只是候选：发版、回滚这类几个月才用一次的会单独标出来，默认留着。
+- 不估「能省多少」。改完新开一个会话再量一次，给你看前后两个实测数。
+
+三家的加载规则不一样，脚本各按各的算。比如 Antigravity 里同一层的 `AGENTS.md` 和 `GEMINI.md` 两份都加载，规则文件超过 24,000 字节的部分会被截掉；算出来的清单还会和会话里实际加载的对一遍，对不上就写在报告里。
+
+```
+/save-my-tokens
+```
+
+只能手动触发，平时不占上下文。只要 Python 3.9 以上，不用装别的包。它还带两个可选的压缩提醒 hook；每一步的实测数据和已知限制，见独立仓库 [suyuan2022/save-my-tokens](https://github.com/suyuan2022/save-my-tokens)。
 
 ---
 

@@ -14,6 +14,7 @@ A skill is a manual written for your agent: once it's installed, the agent follo
 | get AI output you can't fault, yet can't use either | [break-ai-slop](#break-ai-slop) |
 | want your Get Notes recordings and notes copied over to your own computer | [get-biji](#get-biji) |
 | want a video, podcast, or recording on your phone turned into text | [get-biji](#get-biji) |
+| see Claude Code, Codex, or Antigravity burn tens of thousands of tokens before your first message is answered, and want to know where they go | [save-my-tokens](#save-my-tokens) |
 
 ## Install
 
@@ -90,6 +91,25 @@ If you just want to save and search notes from a chat, Get's official [MCP](http
 After installing, run `npm install && npx playwright install chromium` once in the skill folder (it downloads a ~250MB browser used only for login), or just ask your agent to. The first run opens a browser to log in to biji.com, so do it on your own computer; after that you won't need to log in again for about 90 days. Transcribing local audio and video also needs [ffmpeg](https://ffmpeg.org). Notes go to the folder you choose and the login lives in `~/.config/get-biji/`, so reinstalling or updating the skill loses nothing.
 
 Built on [skychentian/GET-biji](https://github.com/skychentian/GET-biji) and included with the author's permission: the sync part is theirs, the transcript script is mine.
+
+<a id="save-my-tokens"></a>
+### save-my-tokens: measure where the tokens of a fresh session go, then decide item by item
+
+Every new session in Claude Code, Codex, or Antigravity (Google's Gemini coding agent; the CLI is `agy`) sends the tool descriptions, system prompt, skill list, rule files, and MCP tool descriptions with the first request. Install enough and a plain "hello" costs tens of thousands of tokens.
+
+It starts with a script on your machine, read-only and with no model calls: how many tokens the first request of a new session actually carried and how big each part is, taken from the usage the agent itself wrote to its logs rather than estimated (Claude Code and Antigravity log this; Codex doesn't). It also counts how often each skill, MCP server, and subagent was used in the last 30 days, which rules are written twice, and which settings are misspelled or have no effect. Then your agent goes through the report with you one item at a time and changes only what you agree to.
+
+- Everything is backed up before a change, one command puts it all back, and each file is verified after a rollback.
+- "Not used in 30 days" only makes something a candidate: skills you need once every few months, like release or rollback, are flagged separately and kept by default.
+- It never estimates "how much you'll save". After the change, open a new session and measure again; you get the two measured numbers.
+
+The three agents load things differently, and the script follows each one's own rules. In Antigravity, for example, `AGENTS.md` and `GEMINI.md` at the same level are both loaded, and anything past 24,000 bytes in a rule file is cut off. What the script works out is also checked against what the session actually loaded, and any mismatch is written into the report.
+
+```
+/save-my-tokens
+```
+
+Manual trigger only, so it takes no context until you call it. It needs Python 3.9+ and nothing else. It also ships two optional compaction-reminder hooks; the measurements behind each step and the known limits are in the standalone repo [suyuan2022/save-my-tokens](https://github.com/suyuan2022/save-my-tokens) (README in Chinese).
 
 ---
 
