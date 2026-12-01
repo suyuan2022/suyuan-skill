@@ -74,6 +74,7 @@
       "where": "settings",
       "default": "未设（30000 字符）",
       "what": "一条成功的 Bash 命令最多有多少字符的输出直接进上下文，超出的存成文件、只给预览和路径。取值会被夹到 4000–128000。要 v2.1.261 以上。",
+      "ask": "一条命令跑出来的文字，默认最多 3 万字符直接塞进聊天记录。调小之后（比如 10000），超出的部分存成文件、只给模型看开头一段和路径，需要哪几行再去读。",
       "source": "https://code.claude.com/docs/en/settings-reference#bashoutputmaxchars"
     },
     {
@@ -129,8 +130,8 @@
   "codex": [
     {
       "key": "model_auto_compact_token_limit",
-      "default": "未设（Codex 按模型决定）",
-      "what": "对话历史用到多少 token 时自动压缩。",
+      "default": "未设（取模型窗口的 90%）",
+      "what": "对话历史用到多少 token 时自动压缩（命令行和桌面本地共用）。默认按完整上下文算，实际触发点取设定值与当前 model_context_window 的 90% 两者的较小值；若设得比默认窗口九成大（例如设 500000，而 gpt-6.2-astra 默认窗口是 272000），需同时把 model_context_window 调大到至少 555556 以上才会到 50 万才压。",
       "source": "https://developers.openai.com/codex/config-schema.json"
     },
     {

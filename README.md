@@ -116,7 +116,7 @@ Claude Code、Codex、Antigravity（Google 的 Gemini 编程 agent，命令行�
 
 它先在本机跑一个脚本，只读、不调模型：新会话的第一次请求实际带了多少 token、每一块各多大，取自 agent 自己记在日志里的用量，不是估的（Claude Code 和 Antigravity 有这个实测，Codex 的日志里没有）。再数出每个 skill、MCP、子代理近 30 天用了几次，哪些规则写了两遍，哪些开关写错了没生效。然后 agent 拿着报告和你一项项过，你同意的才改。
 
-- 改之前先备份，一条命令退回原样，回滚后逐个文件校验。
+- 改之前先备份，用几天觉得哪一项不顺手能单独改回，也能一条命令整批退回原样，回滚后逐个文件校验。
 - 「30 天没用过」只是候选：发版、回滚这类几个月才用一次的会单独标出来，默认留着。
 - 不估「能省多少」。改完新开一个会话再量一次，给你看前后两个实测数。
 
@@ -126,7 +126,7 @@ Claude Code、Codex、Antigravity（Google 的 Gemini 编程 agent，命令行�
 /save-my-tokens
 ```
 
-只能手动触发，平时不占上下文。只要 Python 3.9 以上，不用装别的包。它还带两个可选的压缩提醒 hook；每一步的实测数据和已知限制，见独立仓库 [suyuan2022/save-my-tokens](https://github.com/suyuan2022/save-my-tokens)。
+只能手动触发，三端平时都不占上下文。只要 Python 3.9 以上，不用装别的包。每一步的实测数据和已知限制，见独立仓库 [suyuan2022/save-my-tokens](https://github.com/suyuan2022/save-my-tokens)。
 
 ---
 

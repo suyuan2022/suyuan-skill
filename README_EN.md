@@ -99,7 +99,7 @@ Every new session in Claude Code, Codex, or Antigravity (Google's Gemini coding 
 
 It starts with a script on your machine, read-only and with no model calls: how many tokens the first request of a new session actually carried and how big each part is, taken from the usage the agent itself wrote to its logs rather than estimated (Claude Code and Antigravity log this; Codex doesn't). It also counts how often each skill, MCP server, and subagent was used in the last 30 days, which rules are written twice, and which settings are misspelled or have no effect. Then your agent goes through the report with you one item at a time and changes only what you agree to.
 
-- Everything is backed up before a change, one command puts it all back, and each file is verified after a rollback.
+- Everything is backed up before a change: undo a single item later or put everything back in one command, with each file verified after a rollback.
 - "Not used in 30 days" only makes something a candidate: skills you need once every few months, like release or rollback, are flagged separately and kept by default.
 - It never estimates "how much you'll save". After the change, open a new session and measure again; you get the two measured numbers.
 
@@ -109,7 +109,7 @@ The three agents load things differently, and the script follows each one's own 
 /save-my-tokens
 ```
 
-Manual trigger only, so it takes no context until you call it. It needs Python 3.9+ and nothing else. It also ships two optional compaction-reminder hooks; the measurements behind each step and the known limits are in the standalone repo [suyuan2022/save-my-tokens](https://github.com/suyuan2022/save-my-tokens) (README in Chinese).
+Manual trigger only, so it takes no context in any of the three agents until you call it. It needs Python 3.9+ and nothing else. The measurements behind each step and the known limits are in the standalone repo [suyuan2022/save-my-tokens](https://github.com/suyuan2022/save-my-tokens) (README in Chinese).
 
 ---
 

@@ -53,9 +53,8 @@
 - 默认**按需**：每个工具只在名单里占一个名字，说明文件落在磁盘上，用到才读。`tools.<工具名>.eager: true` 的工具整份说明每次请求都带着；先过 `enabledTools` / `disabledTools`，被屏蔽的工具写了 `eager` 也不常驻。`disabled: true` 的 server 在名单里只剩一个标题。`[文档:mcp]` `[实验]`
 - 项目的 `.agents/mcp_config.json` 和规则一样，从工作目录往上找到仓库根。`[文档:customization-discovery]`（没做实验）
 
-**Hook 和压缩**
+**压缩**
 
-- hook 的时机只有 SessionStart、PreToolUse、PostToolUse、PreInvocation、PostInvocation、Stop，没有压缩前后。`[文档:hooks]` SKILL.md 里那两个压缩 hook 在 Antigravity 上不装。
 - 命令行的自动压缩点用环境变量 `AGY_CLI_AUTO_COMPACT_OVERRIDE` 调（1.5.15 起；写 `700000`、`800K`、`80%` 都行），`/context` 里能看到生效的值。桌面 app 的官方文档没有给出对应的设置。`[文档:changelog]`
 
 ## 和用户逐项过

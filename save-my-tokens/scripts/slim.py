@@ -41,7 +41,7 @@ try:
 except ImportError:  # Python < 3.11
     tomllib = None
 
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 STORE = ".save-my-tokens"
 HERE = os.path.dirname(os.path.abspath(__file__))
 SWITCHES = os.path.join(os.path.dirname(HERE), "references", "switches.json")
@@ -626,8 +626,9 @@ def scan_claude_logs(home, cutoff):
             r["older_evidence"] = True
             continue
         is_sub = (os.sep + "subagents" + os.sep) in p
+        sid = re.sub(r"\.jsonl(?:\.zst)?$", "", os.path.basename(p))
         file_cwd = None
-        head = None if is_sub else {"parts": {}, "files": [], "tools": None, "listing": False, "lines": 0}
+        head = None if is_sub else {"parts": {}, "files": [], "tools": None, "listing": False, "lines": 0, "slash_start": False}
         prev_ts, prev_model, peak, copied, file_msgs = None, None, 0, False, set()
         sub_models = Counter()
         try:
@@ -660,6 +661,8 @@ def scan_claude_logs(home, cutoff):
                                 r["version"] = vs
                 if head is not None:
                     head["lines"] += 1
+                    if b"<command-name>" in line and b'"user"' in line:
+                        head["slash_start"] = True
                     if head["lines"] > 400:
                         head = None
                     elif b'"attachment"' in line or b'"api-request-shape"' in line:
@@ -703,11 +706,12 @@ def scan_claude_logs(home, cutoff):
                                     if prev_ts is None:
                                         if head is not None and head["listing"] and not copied:
                                             r["starts"].append({
-                                                "ts": uts, "cwd": file_cwd or "", "tokens": ctx, "model": model,
+                                                "id": sid, "ts": uts, "cwd": file_cwd or "", "tokens": ctx, "model": model,
                                                 "parts": head["parts"], "files": head["files"], "tools": head["tools"],
                                                 "skill_count": head.get("skill_count"), "deferred_n": head.get("deferred_n"),
                                                 "deferred_names": head.get("deferred_names") or [],
-                                                "entrypoint": head.get("entrypoint")})
+                                                "entrypoint": head.get("entrypoint"),
+                                                "slash_start": bool(head.get("slash_start"))})
                                     elif ctx >= BIG_REWRITE and cr < ctx * 0.1:
                                         gap = iso_to_ts(uts) - iso_to_ts(prev_ts) if uts and prev_ts else 0
                                         why = ("换了模型" if model != prev_model else "隔了 1 小时以上" if gap > 3600
@@ -915,7 +919,7 @@ AGY_INLINE_RE = re.compile(r"@\[[^\]\n]*\]\(([^)\n]+)\)")   # @[标签](路径)�
 AGY_TAG_RE = re.compile(r"^<([a-z_]+)>\n", re.M)
 AGY_RULE_BLOCK_RE = re.compile(r"<RULE\[([^\]\n]+)\]>\n(.*?)</RULE\[[^\]\n]+\]>", re.S)
 AGY_SKILL_LINE_RE = re.compile(r"^- (\S+) \((/[^)\n]+|[A-Za-z]:[^)\n]+)\): ", re.M)
-AGY_POINTER_RE = re.compile(r"^- (?:file://)?(/\S+?): ", re.M)
+AGY_POINTER_RE = re.compile(r"^- (?:file://)?(/\S+?|[A-Za-z]:[\\/]\S+?): ", re.M)   # Windows 上是 C:\ 开头
 
 
 def gemini_dir(home):
@@ -1300,7 +1304,7 @@ def scan_agy_logs(home, cutoff):
             # 查不到时看日志：用户开的会话开头有一条用户输入，子代理的没有（实机 126 个会话无一例外）。两头都没有就算身份不明，单列。
             # 摘要库可能偏旧时，「有父会话」照信，「没有父会话」不全信，改看日志
             role = ("sub" if row["parent"] else (None if meta_stale else "main")) if (row is not None and has_parent_col) else None
-            has_user = False
+            has_user, slash_start = False, False
             prev_ctx, prev_ts, model, peak, first, reqs, read_here = None, None, "?", 0, None, 0, set()
             pr_seen, no_usage_first, in_window = 0, False, False
             sub_models = Counter()
@@ -1315,14 +1319,22 @@ def scan_agy_logs(home, cutoff):
                     if b'"PLANNER_RESPONSE"' not in line and b'"CHECKPOINT"' not in line:
                         if not pr_seen and not has_user and AGY_USER_INPUT_RE.search(line):
                             has_user = True
+                            try:
+                                urec = json.loads(line)
+                                if isinstance(urec, dict) and isinstance(urec.get("content"), str) and re.match(r"^\s*/[A-Za-z0-9_.-]+", urec["content"]):
+                                    slash_start = True
+                            except ValueError:
+                                pass
                         continue
                     try:
                         rec = json.loads(line)
                     except ValueError:
                         continue
                     if not isinstance(rec, dict) or rec.get("type") not in ("PLANNER_RESPONSE", "CHECKPOINT"):
-                        if isinstance(rec, dict) and rec.get("type") == "USER_INPUT" and not pr_seen:
+                        if isinstance(rec, dict) and rec.get("type") == "USER_INPUT" and not pr_seen and not has_user:
                             has_user = True
+                            if isinstance(rec.get("content"), str) and re.match(r"^\s*/[A-Za-z0-9_.-]+", rec["content"]):
+                                slash_start = True
                         continue
                     if role is None:
                         role = "main" if has_user else "unknown"
@@ -1373,7 +1385,8 @@ def scan_agy_logs(home, cutoff):
                             r["bin_tokens"][b] += ctx
                             peak = max(peak, ctx)
                             if first is None:
-                                first = {"ts": ts, "cwd": cwd, "cwds": info["cwds"], "tokens": ctx, "model": model, "entrypoint": app, "cid": cid}
+                                first = {"id": cid, "ts": ts, "cwd": cwd, "cwds": info["cwds"], "tokens": ctx, "model": model,
+                                         "entrypoint": app, "cid": cid, "slash_start": slash_start}
                             elif prev_ctx and ctx >= BIG_REWRITE and cr < ctx * 0.1:
                                 gap = iso_to_ts(ts) - iso_to_ts(prev_ts) if ts and prev_ts else 0
                                 why = "隔了 1 小时以上" if gap > 3600 else "隔了 5 分钟到 1 小时" if gap > 300 else "其他原因"
@@ -1994,11 +2007,25 @@ def tools_table(start, calls, deny):
             "deny": sorted(d for d in deny if isinstance(d, str) and BARE_TOOL_RE.match(d))}
 
 
+def slim_start_item(s):
+    """存进 startup.recent_starts 的轻量开局记录（去掉庞大的 tools 明细，保留对比所需的全部字段）。"""
+    out = {"id": s.get("id") or s.get("cid") or "", "ts": s.get("ts") or "", "cwd": s.get("cwd") or "",
+           "tokens": s.get("tokens") or 0, "model": s.get("model"), "entrypoint": s.get("entrypoint"),
+           "parts": s.get("parts") or {}, "skill_count": s.get("skill_count"),
+           "files": s.get("files"), "slash_start": bool(s.get("slash_start"))}
+    if s.get("partial"):
+        out["partial"] = True
+    if s.get("partial_parts"):
+        out["partial_parts"] = s["partial_parts"]
+    return out
+
+
 def startup_summary(starts, now):
-    """新开会话第一次请求的实测。只留统计和最近一次的明细，不把每个会话都写进 json。"""
+    """新开会话第一次请求的实测。保留统计、最近一次干净开局明细和近期轻量会话列表（敲斜杠命令启动的窗口不抢默认基准）。"""
     if not starts:
         return None
     starts = sorted(starts, key=lambda s: s["ts"])
+    clean = [s for s in starts if not s.get("slash_start")] or starts
     toks = sorted(s["tokens"] for s in starts)
     week = iso_utc(now - 7 * 86400)
     recent = sorted(s["tokens"] for s in starts if s["ts"] >= week)
@@ -2008,16 +2035,19 @@ def startup_summary(starts, now):
     rows = []
     for cwd, ss in sorted(by_cwd.items(), key=lambda kv: -len(kv[1]))[:6]:
         t = sorted(x["tokens"] for x in ss)
-        rows.append({"cwd": cwd, "n": len(ss), "median": quantile(t, 0.5), "latest": ss[-1]["tokens"],
-                     "latest_ts": ss[-1]["ts"], "latest_parts": ss[-1]["parts"]})
-    # 拿哪一次来看明细：最近 7 天新开会话最多的那个目录里最近的一次，最能代表用户平时的开局
-    pool = [s for s in starts if s["ts"] >= week] or starts
+        clean_ss = [x for x in ss if not x.get("slash_start")] or ss
+        rows.append({"cwd": cwd, "n": len(ss), "median": quantile(t, 0.5), "latest": clean_ss[-1]["tokens"],
+                     "latest_ts": clean_ss[-1]["ts"], "latest_parts": clean_ss[-1]["parts"],
+                     "latest_entry": clean_ss[-1].get("entrypoint"), "latest_id": clean_ss[-1].get("id") or clean_ss[-1].get("cid") or ""})
+    # 拿哪一次来看明细：最近 7 天新开会话最多的那个目录里最近的一次干净会话，最能代表用户平时的开局
+    pool = [s for s in clean if s["ts"] >= week] or clean
     busiest = Counter(s["cwd"] for s in pool).most_common(1)[0][0]
     focus = [s for s in pool if s["cwd"] == busiest][-1]
     return {"n": len(starts), "median": quantile(toks, 0.5), "p25": quantile(toks, 0.25), "p75": quantile(toks, 0.75),
             "p90": quantile(toks, 0.9), "min": toks[0], "max": toks[-1],
             "recent7": {"n": len(recent), "median": quantile(recent, 0.5)} if recent else None,
-            "latest": starts[-1], "focus": focus, "by_cwd": rows,
+            "latest": clean[-1], "focus": focus, "by_cwd": rows,
+            "recent_starts": [slim_start_item(s) for s in starts[-60:]],
             "has_shape": any(s.get("tools") is not None for s in starts)}
 
 
@@ -2700,7 +2730,7 @@ def do_scan(args, home):
                     continue
                 taken.add(it["name"])
                 want.add(os.path.realpath(it["path"]))
-            got = set(os.path.realpath(os.path.dirname(p_)) for p_ in s_["skill_paths"] if "/builtin/skills/" not in p_)
+            got = set(os.path.realpath(os.path.dirname(p_)) for p_ in s_["skill_paths"] if "/builtin/skills/" not in p_.replace("\\", "/"))   # Windows 上日志里的路径是反斜杠
             agy["skills_checks"].append({"ts": s_["ts"], "cwd": s_["cwd"], "entry": s_["entrypoint"], "ok": want == got,
                                          "only_computed": sorted(want - got), "only_logged": sorted(got - want), "n": len(got)})
         if agy["skills_checks"]:
@@ -3969,13 +3999,26 @@ def cmd_backup(args, home):
     print("回滚：python3 %s rollback --backup %s" % (os.path.abspath(__file__), bid))
 
 
+def sel_match(x, sel):
+    """数组里按条件选一项。path 按路径比：Windows 上同一个文件可以写成 C:/a/b 或 C:\\a\\b、大小写不同，
+    只按字面比会认不出已有的那一项，改开关时又追加一条重复、取值相反的。"""
+    for a, b in sel.items():
+        v = x.get(a)
+        if a == "path" and isinstance(v, str) and isinstance(b, str):
+            if os.path.normcase(os.path.normpath(v)) != os.path.normcase(os.path.normpath(b)):
+                return False
+        elif v != b:
+            return False
+    return True
+
+
 def struct_get(obj, path):
     cur = obj
     for k in path:
         if isinstance(k, dict):
             if not isinstance(cur, list):
                 return MISSING
-            hit = [x for x in cur if isinstance(x, dict) and all(x.get(a) == b for a, b in k.items())]
+            hit = [x for x in cur if isinstance(x, dict) and sel_match(x, k)]
             if not hit:
                 return MISSING
             cur = hit[0]
@@ -3991,7 +4034,7 @@ def struct_apply(obj, path, value, delete):
     for idx, k in enumerate(path[:-1]):
         nxt = path[idx + 1]
         if isinstance(k, dict):
-            hit = [x for x in cur if isinstance(x, dict) and all(x.get(a) == b for a, b in k.items())]
+            hit = [x for x in cur if isinstance(x, dict) and sel_match(x, k)]
             if hit:
                 cur = hit[0]
             elif delete:
@@ -4116,7 +4159,7 @@ def toml_edit(text, path, value, delete):
                     d = kv(ln)
                     if d:
                         body.update(d)
-                if not all(body.get(a) == b for a, b in sel.items()):
+                if not sel_match(body, sel):
                     continue
             seg = (start, end, i)
             break
@@ -4570,6 +4613,8 @@ def apply_edits(home, backup_id, file_arg, edits, summary=None):
     for path, value, delete in edits:
         if path == ["autoCompactWindow"] and not delete and not (isinstance(value, int) and not isinstance(value, bool) and 100000 <= value <= 1000000):
             die("autoCompactWindow 要是 100000 到 1000000 之间的整数，收到的是 %s。没有改。" % json.dumps(value, ensure_ascii=False))
+        if path in (["model_auto_compact_token_limit"], ["model_context_window"]) and not delete and not (isinstance(value, int) and not isinstance(value, bool) and value >= 50000):
+            die("%s 要是不小于 50000 的整数，收到的是 %s。没有改。" % (path[0], json.dumps(value, ensure_ascii=False)))
     m = load_manifest(home, backup_id)
     require_open(m)
     full = resolve_target(expand(file_arg, home), m["roots"], home)
@@ -4647,187 +4692,6 @@ def cmd_move(args, home):
     print("已搬 %s → %s" % (show(src, home), show(dst, home)))
 
 
-# ------------------------------------------------------------------ 压缩前后的两个 hook
-
-_HOOK_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks")
-# after：压缩完那一刻往模型上下文里放一段提醒。before：压缩前给写摘要的模型加几句要求。
-HOOK_SPECS = {
-    "after": {"name": "save-my-tokens-compact.py", "src": os.path.join(_HOOK_DIR, "compact-reminder.py"),
-              "event": "SessionStart", "matcher": "compact", "label": "压缩后提醒", "other": "压缩后 hook",
-              "clash": "两段提醒会一起出现",
-              "what": "每次压缩后放进模型上下文，{路径} 换成压缩前完整记录的位置"},
-    "before": {"name": "save-my-tokens-precompact.py", "src": os.path.join(_HOOK_DIR, "precompact-instructions.py"),
-               "event": "PreCompact", "matcher": None, "label": "压缩前要求", "other": "压缩前 hook",
-               "clash": "两边打印的话都会交给写摘要的模型",
-               "what": "每次压缩前交给写摘要的模型，附在 Claude Code 自带的摘要要求后面"},
-}
-
-
-def hook_paths(home, spec):
-    cd = claude_dir(home)
-    return os.path.join(cd, "settings.json"), os.path.join(cd, "hooks", spec["name"])
-
-
-def hook_command(target):
-    if is_windows():
-        return '"%s" "%s"' % (sys.executable or "python", target)
-    return "python3 " + shlex.quote(target)
-
-
-def read_settings(path):
-    """返回 (bom, 正文, 解析后的对象)。文件不存在时是空对象。"""
-    if not os.path.isfile(path):
-        return "", "", {}
-    try:
-        with open(path, "r", encoding="utf-8", newline="") as f:
-            text = f.read()
-    except UnicodeDecodeError:
-        die("%s 不是 UTF-8 编码，脚本不改，请手动改。" % path)
-    bom = chr(0xFEFF) if text.startswith(chr(0xFEFF)) else ""
-    body = text[len(bom):]
-    try:
-        obj = json.loads(body) if body.strip() else {}
-    except ValueError as e:
-        die("%s 解析不了（%s），没有改。可能带注释，请手动改。" % (path, e))
-    if not isinstance(obj, dict):
-        die("%s 顶层不是对象，没有改。" % path)
-    return bom, body, obj
-
-
-def event_groups(obj, event):
-    hooks = obj.get("hooks", {})
-    if not isinstance(hooks, dict):
-        die("settings.json 里的 hooks 不是对象，没有改。请手动看一下。")
-    groups = hooks.get(event, [])
-    if not isinstance(groups, list):
-        die("settings.json 里的 hooks.%s 不是数组，没有改。请手动看一下。" % event)
-    return hooks, groups
-
-
-def is_ours(h, spec):
-    return isinstance(h, dict) and spec["name"] in str(h.get("command", ""))
-
-
-def hook_report(home, spec):
-    settings, target = hook_paths(home, spec)
-    _bom, _body, obj = read_settings(settings)
-    _hooks, groups = event_groups(obj, spec["event"])
-    ours = any(is_ours(h, spec) for g in groups if isinstance(g, dict) for h in g.get("hooks") or [])
-    others = []
-    for g in groups:
-        # 压缩后只看 matcher 带 compact 的那几组；压缩前这个时机下的每一组都算
-        if isinstance(g, dict) and (spec["matcher"] is None or spec["matcher"] in str(g.get("matcher", ""))):
-            others += [str(h.get("command", "")) for h in g.get("hooks") or [] if isinstance(h, dict) and not is_ours(h, spec)]
-    with open(spec["src"], encoding="utf-8") as f:
-        shipped = f.read()
-    installed = None
-    if os.path.isfile(target):
-        with open(target, encoding="utf-8", errors="replace") as f:
-            installed = f.read()
-    return {"settings": settings, "target": target, "registered": ours, "file": installed is not None,
-            "current": installed == shipped, "others": others, "shipped": shipped,
-            "disabled": obj.get("disableAllHooks") is True}
-
-
-def hook_status(home, spec):
-    r = hook_report(home, spec)
-    label = spec["label"]
-    if r["registered"] and r["file"]:
-        print("%s：已装上%s。" % (label, "，和这个 skill 带的版本一致" if r["current"] else "，但文件和这个 skill 带的版本不一样（重新 install 会换成新版）"))
-    elif r["registered"] or r["file"]:
-        print("%s：只装了一半（%s）。重新 install 或 remove 都能收拾干净。"
-              % (label, "settings.json 里登记了，文件不在" if r["registered"] else "文件在，settings.json 里没登记"))
-    else:
-        print("%s：没装。" % label)
-    for c in r["others"]:
-        print("已有别的%s：%s" % (spec["other"], clip(c, 120)))
-    if r["disabled"]:
-        print("注意：settings.json 里 disableAllHooks 是 true，所有 hook 现在都不跑。")
-    print("装或卸之前先备份这两个路径：%s %s" % (show(r["settings"], home), show(r["target"], home)))
-    print("\n%s原文（%s）：" % (label, spec["what"]))
-    body = re.split(r'print\(f?"""', r["shipped"], maxsplit=1)[-1].rsplit('""")', 1)[0]
-    print(body.replace("{p}", "{路径}"))
-
-
-def cmd_hook(args, home):
-    if args.action == "status":
-        # 不指定 --which 时两个都列；装和卸一次只动一个，不指定就是压缩后提醒
-        for i, w in enumerate([args.which] if args.which else ["after", "before"]):
-            if i:
-                print()
-            hook_status(home, HOOK_SPECS[w])
-        return
-    spec = HOOK_SPECS[args.which or "after"]
-    event = spec["event"]
-    r = hook_report(home, spec)
-    settings, target = r["settings"], r["target"]
-    if not args.backup:
-        die("install 和 remove 要给 --backup。先 backup --paths %s %s" % (show(settings, home), show(target, home)))
-    m = load_manifest(home, args.backup)
-    require_open(m)
-    for p in (settings, target):
-        full = resolve_target(p, m["roots"], home)
-        if entry_for(m, full)[1] is None:
-            die("%s 不在备份 %s 里。先 backup --paths %s %s" % (show(full, home), m["id"], show(settings, home), show(target, home)))
-    _bom, body, obj = read_settings(settings)
-    hooks, groups = event_groups(obj, event)
-    if args.action == "install":
-        new = copy.deepcopy(groups)
-        if not r["registered"]:
-            group = {"hooks": [{"type": "command", "command": hook_command(target), "timeout": 5}]}
-            if spec["matcher"]:
-                group = dict({"matcher": spec["matcher"]}, **group)
-            new.append(group)
-        edits = [(["hooks", event], new, False)] if new != groups else []
-    else:
-        new = []
-        for g in groups:
-            if isinstance(g, dict) and isinstance(g.get("hooks"), list) and any(is_ours(h, spec) for h in g["hooks"]):
-                g = dict(g, hooks=[h for h in g["hooks"] if not is_ours(h, spec)])
-                if not g["hooks"]:
-                    continue
-            new.append(g)
-        if new == groups:
-            edits = []
-        elif new:
-            edits = [(["hooks", event], new, False)]
-        elif set(hooks) == {event}:
-            edits = [(["hooks"], None, True)]
-        else:
-            edits = [(["hooks", event], None, True)]
-    tmp = body
-    for path, value, delete in edits:   # 先在内存里试改一遍：排版对不上会在这里停下，文件一个都没动
-        tmp, _old = json_edit(tmp, path, value, delete)
-    if args.action == "install":
-        if not r["current"]:
-            track_makedirs(m, os.path.dirname(target))
-            atomic_write(target, r["shipped"], 0o755)
-            m["ops"].append({"op": "write", "file": target})
-            save_manifest(home, m)
-            print("已写 %s" % show(target, home))
-        if edits:
-            apply_edits(home, m["id"], settings, edits,
-                        summary="hooks.%s 加了一条%s" % (event, " " + spec["matcher"] if spec["matcher"] else ""))
-        if r["current"] and not edits:
-            print("已经装好，没有变化。")
-        for c in r["others"]:
-            print("注意：已有别的%s，%s：%s" % (spec["other"], spec["clash"], clip(c, 120)))
-        if r["disabled"]:
-            print("注意：settings.json 里 disableAllHooks 是 true，装上了也不会跑。")
-    else:
-        if edits:
-            apply_edits(home, m["id"], settings, edits, summary="hooks.%s 去掉%s" % (event, spec["label"]))
-        if os.path.isfile(target):
-            os.remove(target)
-            m = load_manifest(home, m["id"])
-            m["ops"].append({"op": "remove", "file": target})
-            save_manifest(home, m)
-            print("已移走 %s（备份里有原样拷贝）" % show(target, home))
-        if not edits and not r["file"]:
-            print("本来就没装，没有变化。")
-    print("新开的会话里生效。改完记得 seal。")
-
-
 def describe(pre, cur):
     if pre == cur:
         return "没变"
@@ -4892,16 +4756,34 @@ def cmd_rollback(args, home):
         if not live:
             die("没有可回滚的备份。")
         m = live[-1]
-    if m.get("rolled_back"):
+    only_paths = getattr(args, "only", None)
+    if m.get("rolled_back") and not only_paths:
         die("备份 %s 已经回滚过（%s）。" % (m["id"], m["rolled_back"]))
     rhome = os.path.realpath(home)
     if m.get("home") != rhome:
         die("这个备份是在 %s 下建的，现在的 HOME 是 %s，不回滚。" % (m.get("home"), rhome))
     bdir = os.path.join(store_root(home), m["id"])
+    if only_paths:
+        picked = []
+        seen_idx = set()
+        for raw_p in only_paths:
+            full = resolve_target(expand(raw_p, home), m["roots"], home)
+            idx, e = entry_for(m, full)
+            if e is None:
+                die("%s 不在备份 %s 里。这次备份包含的路径：\n%s"
+                    % (show(full, home), m["id"], "\n".join("  - " + show(x["path"], home) for x in m["entries"])))
+            if idx not in seen_idx:
+                seen_idx.add(idx)
+                picked.append(idx)
+        target_indices = sorted(picked)
+    else:
+        target_indices = list(range(len(m["entries"])))
     # 回滚点之后有没有被别人动过
     drift = []
     if m.get("sealed"):
-        for e, post in zip(m["entries"], m["sealed"]["post"]):
+        for idx in target_indices:
+            e = m["entries"][idx]
+            post = m["sealed"]["post"][idx]
             cur = fingerprint(e["path"])
             if cur != post and cur != e["pre"]:
                 drift.append(e["path"])
@@ -4925,7 +4807,7 @@ def cmd_rollback(args, home):
         print("注意：这个备份没有封存（改到一半），无法判断文件之后有没有被别人动过，按原样还原。")
     aside = os.path.join(bdir, "displaced", time.strftime("%Y%m%d-%H%M%S"))
     restored = 0
-    for i in reversed(range(len(m["entries"]))):
+    for i in reversed(target_indices):
         e = m["entries"][i]
         p, pre = e["path"], e["pre"]
         if fingerprint(p) == pre:
@@ -4938,25 +4820,37 @@ def cmd_rollback(args, home):
                 "如果它说文件「又变过」，那是这次还原到一半造成的，加 --force。"
                 % (show(p, home), err, show(aside, home)), 5)
         restored += 1
-    for d in sorted(m.get("created_dirs", []), key=len, reverse=True):
-        try:
-            for junk in IGNORE_NAMES:
-                jp = os.path.join(d, junk)
-                if os.path.isfile(jp) and os.listdir(d) == [junk]:
-                    set_aside(jp, aside, "dirs")
-            os.rmdir(d)  # 只删这次自己建的空目录
-        except OSError:
-            pass
-    bad = [e["path"] for e in m["entries"] if fingerprint(e["path"]) != e["pre"]]
-    m["rolled_back"] = time.strftime("%Y-%m-%d %H:%M:%S")
-    m["rollback_verified"] = not bad
+    if not only_paths:
+        for d in sorted(m.get("created_dirs", []), key=len, reverse=True):
+            try:
+                for junk in IGNORE_NAMES:
+                    jp = os.path.join(d, junk)
+                    if os.path.isfile(jp) and os.listdir(d) == [junk]:
+                        set_aside(jp, aside, "dirs")
+                os.rmdir(d)  # 只删这次自己建的空目录
+            except OSError:
+                pass
+    bad = [m["entries"][i]["path"] for i in target_indices if fingerprint(m["entries"][i]["path"]) != m["entries"][i]["pre"]]
+    now_str = time.strftime("%Y-%m-%d %H:%M:%S")
+    if only_paths:
+        if m.get("sealed") and not bad:
+            for i in target_indices:
+                m["sealed"]["post"][i] = m["entries"][i]["pre"]
+        m.setdefault("partial_rollbacks", []).append({"time": now_str, "paths": [m["entries"][i]["path"] for i in target_indices], "verified": not bad})
+    else:
+        m["rolled_back"] = now_str
+        m["rollback_verified"] = not bad
     save_manifest(home, m)
     if bad:
         print("回滚后校验没过，下面这些和备份时不一致：")
         for p in bad:
             print("  - " + show(p, home))
         sys.exit(4)
-    print("已回滚备份 %s：还原 %d 项，%d 项本来就没变。逐项校验 sha256 一致。" % (m["id"], restored, len(m["entries"]) - restored))
+    if only_paths:
+        print("已单独还原备份 %s 中的 %d 项（%d 项本来就没变），同批次其余改动保持不动。逐项校验 sha256 一致。"
+              % (m["id"], restored, len(target_indices) - restored))
+    else:
+        print("已回滚备份 %s：还原 %d 项，%d 项本来就没变。逐项校验 sha256 一致。" % (m["id"], restored, len(m["entries"]) - restored))
     if os.path.isdir(aside):
         print("被替换下来的版本存在：%s" % show(aside, home))
 
@@ -4977,6 +4871,8 @@ def cmd_list(args, home):
                 print("    · %s %s" % ({"write": "写入", "remove": "移走"}[op["op"]], show(op["file"], home)))
             else:
                 print("    · move %s → %s" % (show(op["src"], home), show(op["dst"], home)))
+        for pr in m.get("partial_rollbacks", []):
+            print("    · 局部还原（%s）：%s" % (pr["time"], "、".join(show(p, home) for p in pr.get("paths") or [])))
 
 
 def cmd_status(args, home):
@@ -5000,6 +4896,39 @@ def cmd_status(args, home):
         print("自上次扫描以来，扫描过的配置和规则文件都没变。")
 
 
+def norm_cwd_key(p):
+    if not p:
+        return ""
+    return os.path.normcase(os.path.normpath(p.rstrip("/\\") or p))
+
+
+def starts_pool(st):
+    """从 startup 结构里整理出候选会话列表（按时间升序），兼容手改了 latest 的测试数据和旧版 JSON。"""
+    pool = [dict(x) for x in (st.get("recent_starts") or []) if isinstance(x, dict)]
+    la = st.get("latest")
+    if isinstance(la, dict):
+        sig = (la.get("id") or la.get("cid") or "", la.get("ts"), la.get("cwd"), la.get("tokens"))
+        if not any((x.get("id") or x.get("cid") or "", x.get("ts"), x.get("cwd"), x.get("tokens")) == sig for x in pool):
+            pool.append(dict(la))
+    for r in st.get("by_cwd") or []:
+        if isinstance(r, dict) and r.get("latest_ts") and not any(
+                norm_cwd_key(x.get("cwd")) == norm_cwd_key(r.get("cwd")) and x.get("ts") == r.get("latest_ts") for x in pool):
+            pool.append({"id": r.get("latest_id") or "", "ts": r["latest_ts"], "cwd": r.get("cwd") or "",
+                         "tokens": r["latest"], "parts": r.get("latest_parts") or {},
+                         "entrypoint": r.get("latest_entry"), "model": None, "slash_start": False})
+    return sorted(pool, key=lambda x: x.get("ts") or "")
+
+
+def pick_start_by_id(pool, sid, side_label, home):
+    hits = [x for x in pool if (x.get("id") or x.get("cid") or "").startswith(sid)]
+    if not hits:
+        opts = "\n".join("  - %s  %s  %s  %s token" % (
+            (x.get("id") or x.get("cid") or "?")[:12], md(x.get("ts") or ""), show(x.get("cwd") or "", home), num(x.get("tokens") or 0))
+            for x in pool[-10:])
+        die("%s那份扫描里找不到会话 ID 以 %r 开头的记录。最近可选的会话：\n%s" % (side_label, sid, opts or "  （无）"))
+    return hits[-1]
+
+
 def cmd_compare(args, home):
     """改之前和改之后各一份 scan 的 json，对比新开会话第一次请求的实测用量。只读。"""
     evs = []
@@ -5013,17 +4942,59 @@ def cmd_compare(args, home):
     sb, sa = [(e.get("antigravity" if agy else "claude") or {}).get("startup") for e in evs]
     if not sb or not sa:
         die("%s那份扫描里没有新开会话的记录，比不了。新开一个会话说一句话，再 scan --json 一次。" % ("改之前" if not sb else "改之后"))
-    a = sa["latest"]
-    b = sb["latest"]
-    if a["cwd"] != b["cwd"]:
-        row = [r for r in sb.get("by_cwd") or [] if r["cwd"] == a["cwd"]]
-        if row:
-            b = {"ts": row[0]["latest_ts"], "cwd": a["cwd"], "tokens": row[0]["latest"], "parts": row[0]["latest_parts"], "model": None}
-    if a["ts"] <= b["ts"]:
-        die("改之后那份扫描里，最近一次新开会话还是改之前的那一次（%s）。改动只在新开的会话里生效：新开一个会话说一句话，再 scan --json 一次。" % md(a["ts"]))
+    pool_b, pool_a = starts_pool(sb), starts_pool(sa)
+    bid = getattr(args, "before_id", None)
+    aid = getattr(args, "after_id", None)
+    want_cwd = norm_cwd_key(expand(args.cwd, home)) if getattr(args, "cwd", None) else ""
+    want_entry = getattr(args, "entry", None) or ""
+
+    if aid:
+        a = pick_start_by_id(pool_a, aid, "改之后", home)
+    else:
+        cand_a = [x for x in pool_a if not x.get("slash_start")] or pool_a
+        if want_cwd:
+            cand_a = [x for x in cand_a if norm_cwd_key(x.get("cwd")) == want_cwd]
+            if not cand_a:
+                die("改之后那份扫描里，目录 %s 下还没有干净的新开普通会话记录（敲斜杠命令启动的窗口不计入）。在这个目录新开一个会话说一句话（别敲斜杠命令），再 scan --json 一次。"
+                    % show(expand(args.cwd, home), home))
+        if want_entry:
+            cand_a = [x for x in cand_a if (x.get("entrypoint") or "") == want_entry]
+            if not cand_a:
+                die("改之后那份扫描里，入口 %s 下还没有匹配的新开普通会话记录。" % want_entry)
+        a = cand_a[-1]
+
+    if bid:
+        b = pick_start_by_id(pool_b, bid, "改之前", home)
+    else:
+        cand_b = [x for x in pool_b if not x.get("slash_start")] or pool_b
+        a_cwd = norm_cwd_key(a.get("cwd"))
+        a_ent = a.get("entrypoint") or ""
+        same_dir_ent = [x for x in cand_b if norm_cwd_key(x.get("cwd")) == a_cwd and (not a_ent or not x.get("entrypoint") or x.get("entrypoint") == a_ent)]
+        same_dir = [x for x in cand_b if norm_cwd_key(x.get("cwd")) == a_cwd]
+        if same_dir_ent:
+            b = same_dir_ent[-1]
+        elif same_dir:
+            b = same_dir[-1]
+        elif want_cwd:
+            die("改之前那份扫描里，目录 %s 下没有可做基准的新开普通会话记录。若想拿别的会话当基准，可加 --before-id 指定会话。"
+                % show(expand(args.cwd, home), home))
+        else:
+            b = cand_b[-1]
+
+    explicit_ids = bool(bid or aid)
+    if explicit_ids:
+        id_a, id_b = a.get("id") or a.get("cid") or "", b.get("id") or b.get("cid") or ""
+        if id_a and id_a == id_b and a.get("ts") == b.get("ts") and a.get("tokens") == b.get("tokens"):
+            die("指定的改之前和改之后是同一个会话（%s）。请指定两次不同的会话。" % id_a)
+    elif a["ts"] <= b["ts"]:
+        die("改之后那份扫描里，最近一次新开会话还是改之前的那一次（%s）。改动只在新开的会话里生效：在同一个目录新开一个会话说一句话（别敲斜杠命令），再 scan --json 一次。" % md(a["ts"]))
     L = ["前后对比：新开一个会话，第一次请求带了多少（%s 自己记在日志里的用量，不是估的）" % who, ""]
-    L.append("  改之前  %s token   （%s，%s%s）" % (num(b["tokens"]).rjust(9), md(b["ts"]), show(b["cwd"], home), "，" + b["model"] if b.get("model") else ""))
-    L.append("  改之后  %s token   （%s，%s%s）" % (num(a["tokens"]).rjust(9), md(a["ts"]), show(a["cwd"], home), "，" + a["model"] if a.get("model") else ""))
+    L.append("  改之前  %s token   （%s，%s%s%s）" % (
+        num(b["tokens"]).rjust(9), md(b["ts"]), show(b["cwd"], home),
+        "，" + b["entrypoint"] if b.get("entrypoint") else "", "，" + b["model"] if b.get("model") else ""))
+    L.append("  改之后  %s token   （%s，%s%s%s）" % (
+        num(a["tokens"]).rjust(9), md(a["ts"]), show(a["cwd"], home),
+        "，" + a["entrypoint"] if a.get("entrypoint") else "", "，" + a["model"] if a.get("model") else ""))
     d = b["tokens"] - a["tokens"]
     if d > 0:
         L.append("  少了    %s token   （现在是原来的 %.0f%%）" % (num(d).rjust(9), 100.0 * a["tokens"] / b["tokens"]))
@@ -5031,8 +5002,10 @@ def cmd_compare(args, home):
         L.append("  多了    %s token" % num(-d).rjust(9))
     else:
         L.append("  没变")
-    if a["cwd"] != b["cwd"]:
+    if norm_cwd_key(a.get("cwd")) != norm_cwd_key(b.get("cwd")):
         L.append("  注意：两次不在同一个目录，项目级的规则和 skill 不一样，数字只能粗看。在同一个目录新开会话再比才准。")
+    if a.get("entrypoint") and b.get("entrypoint") and a["entrypoint"] != b["entrypoint"]:
+        L.append("  注意：两次不是同一个入口（%s → %s），自带的工具和固定内容不一样，在同一个入口新开会话再比才准。" % (b["entrypoint"], a["entrypoint"]))
     if a.get("model") and b.get("model") and a["model"] != b["model"]:
         L.append("  注意：两次用的模型不一样，同样的内容折出来的 token 数会有出入。")
     pb, pa = b.get("parts") or {}, a.get("parts") or {}
@@ -5274,6 +5247,7 @@ def main():
     se.add_argument("--backup", required=True)
     rb = sub.add_parser("rollback", help="还原")
     rb.add_argument("--backup", help="不给就回滚最近一个还没回滚的")
+    rb.add_argument("--only", nargs="+", help="只单独还原这几个指定路径，同批次其余改动保持不动")
     rb.add_argument("--force", action="store_true")
     sub.add_parser("list", help="列出备份")
     stt = sub.add_parser("status", help="对比上次 scan")
@@ -5282,11 +5256,10 @@ def main():
     cp.add_argument("--before", required=True)
     cp.add_argument("--after", required=True)
     cp.add_argument("--agent", choices=["claude", "agy"], default="claude", help="比哪个 agent 的开局，agy 是 Antigravity")
-    hk = sub.add_parser("hook", help="压缩前后的两个 hook：status 查看 / install 装上 / remove 卸掉")
-    hk.add_argument("action", choices=["status", "install", "remove"])
-    hk.add_argument("--which", choices=["after", "before"],
-                    help="after 是压缩后提醒，before 是压缩前要求。status 不给就两个都列，install 和 remove 不给就是 after")
-    hk.add_argument("--backup", help="install 和 remove 要给")
+    cp.add_argument("--cwd", help="锁定对比指定工作目录的新开普通会话")
+    cp.add_argument("--entry", help="锁定对比指定入口的新开普通会话")
+    cp.add_argument("--before-id", help="点名用哪个会话 ID（或前缀）当改之前基准，不限制时间先后")
+    cp.add_argument("--after-id", help="点名用哪个会话 ID（或前缀）当改之后实测，不限制时间先后")
     sub.add_parser("selftest", help="在临时目录里自检 backup → set → seal → rollback，不碰真实配置")
     args = ap.parse_args()
     if args.cmd == "selftest":
@@ -5304,7 +5277,7 @@ def main():
             die("自检没通过，这台机器上 backup / set / rollback 不安全，已拒绝。只用 scan 看报告，改动请手动做。")
     fn = {"scan": do_scan, "backup": cmd_backup, "set": cmd_set, "move": cmd_move, "seal": cmd_seal,
           "rollback": cmd_rollback, "list": cmd_list, "status": cmd_status,
-          "skills": cmd_skills, "show": cmd_show, "compare": cmd_compare, "hook": cmd_hook,
+          "skills": cmd_skills, "show": cmd_show, "compare": cmd_compare,
           "tools": cmd_tools, "deny": cmd_deny}.get(args.cmd)
     if not fn:
         ap.print_help()
