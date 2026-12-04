@@ -41,7 +41,7 @@ try:
 except ImportError:  # Python < 3.11
     tomllib = None
 
-VERSION = "0.3.2"
+VERSION = "0.3.3"
 STORE = ".save-my-tokens"
 HERE = os.path.dirname(os.path.abspath(__file__))
 SWITCHES = os.path.join(os.path.dirname(HERE), "references", "switches.json")
@@ -937,6 +937,7 @@ def scan_codex_logs(home, cutoff):
 #   conversations/<会话>.db 是会话库，里面留着最后一次请求的全文（系统提示每一段、每个工具的说明）。
 
 AGY_ENTRY = {"antigravity": "桌面 app", "antigravity-cli": "命令行", "antigravity-ide": "IDE"}
+AGY_BACKUP_DIR_RE = re.compile(r"(?:^|[-_.])(?:backup|bak)(?:[-_.\d]|$)", re.I)
 AGY_DOT = (".agents", ".agent", "_agents", "_agent")        # 官方认的四种写法，新项目用 .agents
 AGY_RULE_NAMES = ("AGENTS.md", "GEMINI.md")
 AGY_RULE_CAP = 24000                                        # 每个规则文件的上限（字节），超了在行边界截断
@@ -953,11 +954,36 @@ def gemini_dir(home):
 
 
 def agy_app_dirs(home):
-    """~/.gemini 下面有会话记录的数据目录（里面有 brain/ 的）。"""
+    """~/.gemini 下面有会话记录的数据目录（里面有 brain/ 的）。名字带 backup、bak 的是备份，不看：
+    桌面 app 2.38 第一次打开时会把 antigravity 整个拷一份成 antigravity-backup，那不是另一个入口。"""
     g = gemini_dir(home)
     if not os.path.isdir(g):
         return []
-    return [d for d in sorted(os.listdir(g)) if d != "config" and os.path.isdir(os.path.join(g, d, "brain"))]
+    return [d for d in sorted(os.listdir(g)) if d != "config" and not AGY_BACKUP_DIR_RE.search(d)
+            and os.path.isdir(os.path.join(g, d, "brain"))]
+
+
+def agy_pick_copies(g, apps):
+    """同一个会话在几个数据目录里各有一份时，定下算哪一份，返回 {会话 id: 目录名}。
+    桌面 app 2.38 第一次打开时会把 ~/.gemini/antigravity 里的会话原样拷一份到 antigravity-ide；每一份都数，会话数、请求数、
+    skill 读的次数就翻倍了。留日志最长的那份（之后接着聊的那份会变长）；一样长，按 桌面 app、命令行、IDE 的顺序留；
+    不按修改时间比，拷出来的那份修改时间是拷的那一刻，反而更新。"""
+    order = {"antigravity": 0, "antigravity-cli": 1, "antigravity-ide": 2}
+    best = {}
+    for app in apps:
+        try:
+            cids = os.listdir(os.path.join(g, app, "brain"))
+        except OSError:
+            continue
+        for cid in cids:
+            try:
+                st = os.stat(os.path.join(g, app, "brain", cid, ".system_generated", "logs", "transcript.jsonl"))
+            except OSError:
+                continue
+            rank = (-st.st_size, order.get(app, 9), app)
+            if cid not in best or rank < best[cid][0]:
+                best[cid] = (rank, app)
+    return {cid: v[1] for cid, v in best.items()}
 
 
 def agy_sqlite(path):
@@ -1259,7 +1285,8 @@ def scan_agy_logs(home, cutoff):
          "bins": Counter(), "bin_tokens": Counter(), "peaks": [], "rewrites": {}, "checkpoints": [],
          "skill_reads": {}, "skill_read_paths": {}, "mcp": {}, "raw_mcp_tools": {}, "agents": {}, "agent_model": Counter(),
          "tool_calls": Counter(), "sub_runs": [], "no_db": 0, "model_from_db": 0, "model_unknown": 0, "wal_pending": 0,
-         "kind_unknown": 0, "start_no_usage": 0, "partial_shape": 0, "skill_reads_gone": {}, "summaries_stale": 0, "wal_merged": 0}
+         "kind_unknown": 0, "start_no_usage": 0, "partial_shape": 0, "skill_reads_gone": {}, "summaries_stale": 0, "wal_merged": 0,
+         "entries": [], "dup_copies": 0}
 
     def note_tools(rec, ts, cwd, read_here):
         """一条模型回复里的工具调用：读了哪个 skill、调了哪个 MCP、派了什么子代理。这些是这条日志自己能证明的事，
@@ -1305,7 +1332,9 @@ def scan_agy_logs(home, cutoff):
                 if kind:
                     bump(r["agents"], kind, ts, cwd)
 
-    for app in agy_app_dirs(home):
+    apps = agy_app_dirs(home)
+    pick = agy_pick_copies(g, apps)
+    for app in apps:
         base = os.path.join(g, app)
         r["present"] = True
         r["dirs"].append(app)
@@ -1318,6 +1347,11 @@ def scan_agy_logs(home, cutoff):
                 st = os.stat(p)
             except OSError:
                 continue
+            if pick.get(cid, app) != app:        # 别的数据目录里有同一个会话的另一份，算那一份
+                r["dup_copies"] += 1
+                continue
+            if app not in r["entries"]:
+                r["entries"].append(app)
             if st.st_mtime < cutoff:
                 r["older_evidence"] = True
                 continue
@@ -2575,7 +2609,7 @@ def do_scan(args, home):
     ev["codex"] = codex
 
     # ---- Antigravity
-    agy = {"present": has_agy, "entries": ag.get("dirs") or [], "log_files": ag.get("files", 0), "log_bytes": ag.get("bytes", 0)}
+    agy = {"present": has_agy, "entries": ag.get("entries", ag.get("dirs")) or [], "log_files": ag.get("files", 0), "log_bytes": ag.get("bytes", 0)}
     if has_agy:
         cfg_dir = os.path.join(g_dir, "config")
         st_a = startup_summary(ag.get("starts") or [], now)
@@ -2870,6 +2904,7 @@ def do_scan(args, home):
             + [os.path.join(os.path.dirname(base), n) for pr in projects for base, _sc in agy_skill_dirs(pr["cwd"], home)
                for n in ("rules.json", "skills.json") if os.path.isfile(os.path.join(os.path.dirname(base), n))]))
         agy["summaries_stale"] = ag.get("summaries_stale", 0)
+        agy["dup_copies"] = ag.get("dup_copies", 0)
         legacy, _e = load_json_file(os.path.join(g_dir, "settings.json"))
         agy["legacy_settings"] = sorted(k for k in ("mcpServers", "hooks") if isinstance(legacy, dict) and legacy.get(k))
     ev["antigravity"] = agy
@@ -3532,6 +3567,9 @@ def render_agy_startup(L, a, home, days):
         L.append("（有 %d 个会话库旁边有还没并入的改动（-wal 文件非空），脚本想拷一份出来读没拷成，只读了主库：这几个会话的各部分明细可能不是最新一次请求的；token 数取自日志，不受影响。）" % a["wal_pending"])
     if a.get("summaries_stale"):
         L.append("（会话摘要库旁边有还没并入的改动，脚本没能读到最新的：谁是子代理改按日志开头有没有用户输入来判断。）")
+    if a.get("dup_copies"):
+        L.append("（有 %d 个会话在别的数据目录里还有一份原样的拷贝，同一个会话只算了一次。桌面 app 2.38 起第一次打开会把原来的会话拷一份到 antigravity-ide，"
+                 "另留一份 antigravity-backup。）" % a["dup_copies"])
     L.append("怎么用这一块：先砍排在前面、而且「能瘦」「能减」的。Antigravity 每次请求前都会重新读规则和 skill，改完下一句话就生效；"
              "要对比开局，新开一个会话说一句话，再扫一次。")
 
