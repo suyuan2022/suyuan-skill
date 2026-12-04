@@ -41,7 +41,7 @@ try:
 except ImportError:  # Python < 3.11
     tomllib = None
 
-VERSION = "0.3.1"
+VERSION = "0.3.2"
 STORE = ".save-my-tokens"
 HERE = os.path.dirname(os.path.abspath(__file__))
 SWITCHES = os.path.join(os.path.dirname(HERE), "references", "switches.json")
@@ -248,6 +248,17 @@ def load_json_file(p, config=True):
 
 def ver_tuple(v):
     return tuple(int(x) for x in re.findall(r"\d+", v or "")[:3])
+
+
+NEW_EFFORT_MODEL_RE = re.compile(r"claude-(opus|sonnet|haiku|fable)-(\d)(?:-(\d{1,2}))?(?!\d)")
+
+
+def ignores_user_effort_level(model):
+    """官方文档：写在用户级 settings.json 里的顶层 effortLevel，对 Opus 5.5、Sonnet 5.5、Haiku 5.5、Fable 5.2 及更新的模型不生效。"""
+    m = NEW_EFFORT_MODEL_RE.search(model or "")
+    if not m:
+        return False
+    return (int(m.group(2)), int(m.group(3) or 0)) >= ((5, 2) if m.group(1) == "fable" else (5, 5))
 
 
 def iso_utc(ts):
@@ -470,6 +481,9 @@ USAGE_RE = re.compile(rb'"usage":\s*\{')
 U_IN_RE = re.compile(rb'"input_tokens":\s*(\d+)')
 U_CC_RE = re.compile(rb'"cache_creation_input_tokens":\s*(\d+)')
 U_CR_RE = re.compile(rb'"cache_read_input_tokens":\s*(\d+)')
+# 缓存写入落在哪一档：用量里的 cache_creation 把 5 分钟档和 1 小时档分开记
+U_W5_RE = re.compile(rb'"ephemeral_5m_input_tokens":\s*(\d+)')
+U_W1_RE = re.compile(rb'"ephemeral_1h_input_tokens":\s*(\d+)')
 MODEL_RE = re.compile(rb'"model":\s*"([^"]+)"')
 MSGID_RE = re.compile(rb'"id":\s*"(msg_[^"]+)"')
 CTX_BIN = 100000          # 请求大小按 10 万 token 一档统计
@@ -615,6 +629,8 @@ def scan_claude_logs(home, cutoff):
          "rewrites": {},                                 # 没命中缓存、整段重算的请求
          "agent_model": Counter(),                       # 派子代理时指定了什么模型
          "dispatches": [],                               # 主会话每一次派子代理：谁派的、派给谁、标题
+         # 子代理的缓存写入落在哪一档（5 分钟 / 1 小时 / 日志没分档）：请求数和写入的 token
+         "sub_cache_writes": {k: {"n": 0, "tokens": 0} for k in ("5m", "1h", "unsplit")},
          "sub_runs": {}}                                 # 每个子代理自己发了多少次请求，按派它的那次调用的 id
     if not r["present"]:
         return r
@@ -697,6 +713,16 @@ def scan_claude_logs(home, cutoff):
                                 slot = r["req"]["sub" if side else "main"].setdefault(model, {"n": 0, "tokens": 0})
                                 slot["n"] += 1
                                 slot["tokens"] += ctx
+                                if side and cc:
+                                    # 取 "usage" 之后的第一处：后面 iterations 里还会把同样的数再记一遍
+                                    w5, w1 = U_W5_RE.search(line, at), U_W1_RE.search(line, at)
+                                    tiers = [("5m", int(w5.group(1)) if w5 else 0), ("1h", int(w1.group(1)) if w1 else 0)]
+                                    if not (w5 or w1):
+                                        tiers = [("unsplit", cc)]
+                                    for tier, n_ in tiers:
+                                        if n_:
+                                            r["sub_cache_writes"][tier]["n"] += 1
+                                            r["sub_cache_writes"][tier]["tokens"] += n_
                             if not side:
                                 if inwin_req:
                                     b = min(ctx // CTX_BIN, 10)
@@ -2322,6 +2348,15 @@ def do_scan(args, home):
     claude["agent_calls"] = {"total": sum(am.values()), "no_model": am.get("", 0),
                              "by_model": {k: v for k, v in am.most_common() if k}}
     claude["delegation"] = delegation_summary(cl.get("dispatches") or [], cl.get("sub_runs") or {})
+    # 子代理的缓存写入落在哪一档，加上设置文件里管这一档的几个键（按官方写的先后顺序，排前面的说了算）
+    claude["sub_cache"] = {
+        "writes": cl.get("sub_cache_writes") or {k: {"n": 0, "tokens": 0} for k in ("5m", "1h", "unsplit")},
+        "controls": [{"key": k, "where": w, "value": src_.get(k)}
+                     for k, w, src_ in (("FORCE_PROMPT_CACHING_5M", "env", env),
+                                        ("CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL", "env", env),
+                                        ("subagentPromptCacheTtl", "settings", settings),
+                                        ("ENABLE_PROMPT_CACHING_1H", "env", env))
+                     if src_.get(k) is not None]}
     claude["auto_memory"] = auto_memory(c_dir, settings, env, list(cl["cwds"])) if has_claude else None
     ms = settings.get("modelSettings") if isinstance(settings.get("modelSettings"), dict) else {}
     claude["compact_window"] = {
@@ -2390,6 +2425,21 @@ def do_scan(args, home):
             continue
         if not 100000 <= iv <= 1000000:
             problems.append("%s=%s 超出官方范围 100000–1000000。" % (label, v))
+    # 用户级设置里的顶层 effortLevel：对新一代模型不生效，只在近期确实用过这类模型（或没有日志可看）时报
+    uel = settings.get("effortLevel")
+    used_models = sorted(set((cl.get("req") or {}).get("main") or {}) | set((cl.get("req") or {}).get("sub") or {}))
+    uel_ignored = [m for m in used_models if ignores_user_effort_level(m)]
+    claude["effort_level"] = {"user_top_level": uel, "ignored_for": uel_ignored}
+    if uel is not None and (uel_ignored or not used_models):
+        saved = sorted(k for k, v in (settings.get("modelSettings") or {}).items()
+                       if isinstance(v, dict) and v.get("effortLevel") is not None) if isinstance(settings.get("modelSettings"), dict) else []
+        problems.append("effortLevel=%s 写在用户级设置（~/.claude/settings.json）的顶层：写了，但对现在的模型不生效。"
+                        "官方文档写明这个位置的 effortLevel 对 Opus 5.5、Sonnet 5.5、Haiku 5.5、Fable 5.2 及更新的模型不起作用，更早的模型照旧认。%s%s" % (
+                            json.dumps(uel, ensure_ascii=False),
+                            "近 %d 天用过的这类模型：%s。" % (args.days, "、".join(uel_ignored)) if uel_ignored
+                            else "日志里没有用量记录，看不出用的是哪些模型。",
+                            "这些模型的档位以 modelSettings 里给它单独存的为准（/effort 存的就是那里%s），没存就是模型自己的默认档。" % (
+                                "；现在存了的：" + "、".join(saved) if saved else "；现在一个都没存")))
     boc = settings.get("bashOutputMaxChars")
     if isinstance(boc, int) and not 4000 <= boc <= 128000:
         problems.append("bashOutputMaxChars=%s 超出 4000–128000，会被夹到范围内。" % boc)
@@ -3767,6 +3817,17 @@ def render_config(L, c, days):
         L.append("  怎么读：查资料、搜文件、读日志这类活用便宜的模型就够。没指定模型的子代理会用主会话那个最贵的。")
     elif not (rq.get("sub")):
         L.append("近 %d 天没有派过子代理。" % days)
+    sc = c.get("sub_cache") or {}
+    sw_ = sc.get("writes") or {}
+    if any(v["n"] for v in sw_.values()):
+        L.append("子代理的缓存写入落在哪一档（近 %d 天，日志里每次请求记的）：%s。" % (days, "；".join(
+            "%s %s 次请求、写入 %s token" % (name, num(sw_[k]["n"]), wan(sw_[k]["tokens"]))
+            for k, name in (("5m", "5 分钟档"), ("1h", "1 小时档"), ("unsplit", "日志没分档的")) if k in ("5m", "1h") or sw_[k]["n"])))
+        ctl = sc.get("controls") or []
+        L.append("  设置文件里管这一档的键：%s。" % (
+            "、".join("%s%s=%s" % ("env." if r["where"] == "env" else "", r["key"], json.dumps(r["value"], ensure_ascii=False)) for r in ctl)
+            + "（同时设了几个时，排前面的说了算）" if ctl else "一个都没设，按默认走"))
+        L.append("  怎么读：订阅额度内，主会话的缓存默认留 1 小时，子代理默认只留 5 分钟；两档可以各自选，1 小时档每次写入的单价更高。这里只报写进了哪一档，值不值得改要看子代理的活是不是常常中途停 5 分钟以上再接着跑。")
     dg = c.get("delegation")
     if dg:
         L.append("谁派给谁（主会话当时用的模型 → 派工时指定的模型）：")

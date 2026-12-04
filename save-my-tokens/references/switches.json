@@ -1,5 +1,5 @@
 {
-  "_说明": "开关清单。只收对着官方文档逐条核过的键。scan 只报当前值和默认值，不替用户选。键名、默认值、版本门槛会变，核对日期超过三个月的条目先重新核对出处再用。",
+  "_说明": "开关清单。只收对着官方文档逐条核过的键。scan 只报当前值和默认值，不替用户选。键名、默认值、版本门槛会变，核对日期超过三个月的条目先重新核对出处再用。核对日期看 verified；条目自己带 verified 的，以条目上的为准。",
   "verified": "2026-11-19",
   "claude": [
     {
@@ -125,6 +125,134 @@
       "default": "未设（子代理跟主会话用同一个模型）",
       "what": "没有另外指定模型的子代理默认用哪个模型，可以写 haiku、sonnet 这样的别名。派子代理时点名的模型、subagent 定义里的 model 字段优先于它；v2.1.251 之前它会盖过这两样。",
       "source": "https://code.claude.com/docs/en/env-vars"
+    },
+    {
+      "key": "promptCacheTtl",
+      "where": "settings",
+      "default": "未设（订阅额度内 1 小时；超出套餐走用量额度、用 API key 或云厂商时 5 分钟）",
+      "what": "主会话（平时的对话、-p、Agent SDK）的缓存留多久，只认 \"5m\" 或 \"1h\"。1 小时档离开一阵再回来还能命中缓存，但每次写入缓存的单价更高；一直连着干、从不停过 5 分钟的活，开 1 小时档只是多付写入的钱。环境变量 CLAUDE_CODE_PROMPT_CACHE_TTL 盖过它，FORCE_PROMPT_CACHING_5M 盖过全部。要 v2.1.242 以上。",
+      "source": "https://code.claude.com/docs/en/settings-reference#promptcachettl",
+      "verified": "2026-12-04"
+    },
+    {
+      "key": "subagentPromptCacheTtl",
+      "where": "settings",
+      "default": "未设（5 分钟，订阅用户也是）",
+      "what": "主会话之外的请求（子代理、工作流、压缩、会话标题这些）的缓存留多久，只认 \"5m\" 或 \"1h\"。默认 5 分钟：子代理中途停了 5 分钟以上再接着跑，下一次请求要把它那段历史重算一遍、重新写入缓存。改成 1h 能撑过这种停顿，代价是每次写入缓存的单价更高；子代理只跑几分钟就结束的一次性短活，开了反而多花。环境变量 CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL 盖过它，FORCE_PROMPT_CACHING_5M 盖过全部。要 v2.1.242 以上。",
+      "source": "https://code.claude.com/docs/en/settings-reference#subagentpromptcachettl",
+      "verified": "2026-12-04"
+    },
+    {
+      "key": "CLAUDE_CODE_PROMPT_CACHE_TTL",
+      "where": "env",
+      "default": "未设",
+      "what": "同 promptCacheTtl（管主会话），优先级比它高，只认 5m 或 1h。要 v2.1.242 以上。",
+      "source": "https://code.claude.com/docs/en/env-vars",
+      "verified": "2026-12-04"
+    },
+    {
+      "key": "CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL",
+      "where": "env",
+      "default": "未设",
+      "what": "同 subagentPromptCacheTtl（管子代理、工作流这些主会话之外的请求），优先级比它高，只认 5m 或 1h。要 v2.1.242 以上。",
+      "source": "https://code.claude.com/docs/en/env-vars",
+      "verified": "2026-12-04"
+    },
+    {
+      "key": "ENABLE_PROMPT_CACHING_1H",
+      "where": "env",
+      "default": "未设",
+      "what": "设成 1 时，主会话和主会话之外的请求都要 1 小时档的缓存。它排在最后：上面两个设置、两个环境变量，或子代理定义里的 cacheTtl，哪个设了，那一类请求就听哪个的。1 小时档每次写入缓存的单价更高。",
+      "source": "https://code.claude.com/docs/en/prompt-caching#choose-the-ttl-yourself",
+      "verified": "2026-12-04"
+    },
+    {
+      "key": "FORCE_PROMPT_CACHING_5M",
+      "where": "env",
+      "default": "未设",
+      "what": "设成 1 时，所有请求都强制用 5 分钟档的缓存，盖过上面管缓存寿命的每一个键。",
+      "source": "https://code.claude.com/docs/en/prompt-caching#choose-the-ttl-yourself",
+      "verified": "2026-12-04"
+    },
+    {
+      "key": "effortLevel",
+      "where": "settings",
+      "default": "未设（用模型自己的默认档：Fable 5.2、Opus 5.5、Sonnet 5.5、Haiku 5.5 是 medium，Opus 4.7 是 xhigh，其余支持档位的模型是 high）",
+      "what": "没单独存过档位的模型用哪一档思考：low / medium / high / xhigh。思考算在输出 token 里，档位低，思考少、回得快，难题上可能答得差。写在用户级的 ~/.claude/settings.json 里时，对 Opus 5.5、Sonnet 5.5、Haiku 5.5、Fable 5.2 及更新的模型不生效；写在项目级、local 或托管设置里才对所有模型生效。v2.1.251 起 /effort 不再写这个键，改存进 modelSettings。",
+      "source": "https://code.claude.com/docs/en/settings-reference#effortlevel",
+      "verified": "2026-12-04"
+    },
+    {
+      "key": "modelSettings",
+      "where": "settings",
+      "default": "未设",
+      "what": "按模型分别存的设置。/effort 选的档位就存在这里：modelSettings.<模型名>.effortLevel，取值 low / medium / high / xhigh，同一个文件里比顶层 effortLevel 优先；/effort auto 清掉当前模型存的这一条。同一个模型下面还可以有 maxEffortLevel（这个模型的封顶档，v2.1.267 起）和 autoCompactWindow（这个模型的自动压缩窗口，v2.1.288 起）。要 v2.1.251 以上。",
+      "source": "https://code.claude.com/docs/en/settings-reference#modelsettings",
+      "verified": "2026-12-04"
+    },
+    {
+      "key": "maxEffortLevel",
+      "where": "settings",
+      "default": "未设（不封顶）",
+      "what": "思考档位的封顶：low / medium / high / xhigh / max，写 max 等于不封顶。比它高的档位一律按它跑，不管来自 /effort、--effort、CLAUDE_CODE_EFFORT_LEVEL、skill 或子代理自己写的 effort，还是模型的默认档。几处设置都写了时，取最低的那个。要 v2.1.267 以上。",
+      "source": "https://code.claude.com/docs/en/settings-reference#maxeffortlevel",
+      "verified": "2026-12-04"
+    },
+    {
+      "key": "CLAUDE_CODE_EFFORT_LEVEL",
+      "where": "env",
+      "default": "未设",
+      "what": "思考档位：low / medium / high / xhigh / max，能用哪几档看模型。它排在最前：盖过 --effort、/effort、modelSettings 和 effortLevel，也盖过 skill 和子代理自己写的 effort；只有 maxEffortLevel 的封顶还管得住它。设成 auto 或 unset 时不发档位，由 API 按模型的默认来。",
+      "source": "https://code.claude.com/docs/en/env-vars",
+      "verified": "2026-12-04"
+    },
+    {
+      "key": "CLAUDE_CODE_SUBAGENT_EFFORT",
+      "where": "env",
+      "default": "未设（和主会话同一个模型的子代理，跟着会话里用 /effort 或 --effort 选的档位；别的模型不跟）",
+      "what": "没有自己档位的子代理和工作流代理默认用哪一档思考：low / medium / high / xhigh / max。排在它前面的有：子代理定义里的 effort、派工时点名的档位、CLAUDE_CODE_EFFORT_LEVEL、派它的那个子代理的 effort。管不到 fork、forked skill 和 teammate。要 v2.1.315 以上。",
+      "source": "https://code.claude.com/docs/en/env-vars",
+      "verified": "2026-12-04"
+    },
+    {
+      "key": "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS",
+      "where": "env",
+      "default": "未设（25000）",
+      "what": "读一次文件最多多少 token。官方给这个键的用途是调大，好把大文件整份读进来；调小则是反过来压住单次读文件的量。模型带 allow_large 参数读的那一次，上下文还有余量时可以超过这个上限。",
+      "source": "https://code.claude.com/docs/en/env-vars",
+      "verified": "2026-12-04"
+    },
+    {
+      "key": "CLAUDE_CODE_DISABLE_TERMINAL_TITLE",
+      "where": "env",
+      "default": "未设",
+      "what": "设成 1 时不再按对话内容自动改终端标题，同时省掉后台用小模型生成会话标题的那一次请求，发给终端的会话状态报告也一并关掉。",
+      "source": "https://code.claude.com/docs/en/env-vars",
+      "verified": "2026-12-04"
+    },
+    {
+      "key": "showClearContextOnPlanAccept",
+      "where": "settings",
+      "default": "false",
+      "what": "设成 true 时，计划模式里批准计划的菜单多出第一项「批准并清空上下文」：选它会批准计划、清掉对话上下文，只带着计划开始做。做计划可能用掉很多上下文，这一项就是把那一段放下；做计划时读过、没写进计划的东西之后也不在了。",
+      "source": "https://code.claude.com/docs/en/settings-reference#showclearcontextonplanaccept",
+      "verified": "2026-12-04"
+    },
+    {
+      "key": "skillListingBudgetFraction",
+      "where": "settings",
+      "default": "0.01（上下文窗口的 1%）",
+      "what": "每轮发给模型的 skill 清单最多占上下文窗口的多大比例，取值大于 0、不超过 1。清单超了，Claude Code 保留每个 skill 的名字，从最少用的开始丢掉描述：模型还能调它们，但不太会自己想起来用。调大是多留描述、每轮多带上下文；调小是把这份清单的上限压低。",
+      "source": "https://code.claude.com/docs/en/settings-reference#skilllistingbudgetfraction",
+      "verified": "2026-12-04"
+    },
+    {
+      "key": "claudeMdExcludes",
+      "where": "settings",
+      "default": "未设（找到的 CLAUDE.md 都加载）",
+      "what": "加载规则文件时跳过哪些 CLAUDE.md：一组 glob 或绝对路径，按文件的绝对路径匹配。大仓库里用它跳过和手头工作无关的目录的规则文件。只管用户级、项目级和 local 的规则文件，托管策略的 CLAUDE.md 排除不了。",
+      "source": "https://code.claude.com/docs/en/settings-reference#claudemdexcludes",
+      "verified": "2026-12-04"
     }
   ],
   "codex": [
@@ -184,14 +312,22 @@
     }
   ],
   "verified_antigravity": "2026-11-26",
-  "_说明_antigravity": "antigravity 一节核对于 verified_antigravity 那天，对着 Antigravity 官方文档（antigravity.google/docs）和命令行 1.5.18 的隔离实验。where 说明这个键写在哪：env 是终端环境变量；mcp_config 是 ~/.gemini/config/mcp_config.json（项目里是 .agents/mcp_config.json）里每个 server 下面的键；skills.json 是 ~/.gemini/config/skills.json；rule 是规则文件开头的 frontmatter；limit 是改不了的上限，只供对照。scan 只报 env 那一类的当前值，其余的现状在报告的 Antigravity 一节里。",
+  "_说明_antigravity": "antigravity 一节核对于 verified_antigravity 那天，对着 Antigravity 官方文档（antigravity.google/docs）和命令行 1.5.18 的隔离实验。where 说明这个键写在哪：env 是终端环境变量；mcp_config 是 ~/.gemini/config/mcp_config.json（项目里是 .agents/mcp_config.json）里每个 server 下面的键；skills.json 是 ~/.gemini/config/skills.json；rule 是规则文件开头的 frontmatter；limit 是改不了的上限，只供对照；command 是命令行里的斜杠命令和启动参数，不是配置文件里的键。scan 只报 env 那一类的当前值，其余的现状在报告的 Antigravity 一节里。",
   "antigravity": [
     {
       "key": "AGY_CLI_AUTO_COMPACT_OVERRIDE",
       "where": "env",
       "default": "未设（Antigravity 按模型的上下文上限决定）",
-      "what": "命令行会话长到多大自动压缩。可以写 token 数（700000）、带 K 或 M 的简写（800K、0.5M）、或百分比（80%），不能超过模型的上下文上限。命令行 1.5.15 起对所有支持的模型生效，/context 和 /model 里能看到生效的值。只管命令行；桌面 app 的官方文档没有给出对应的设置。",
-      "source": "https://antigravity.google/docs/changelog（Antigravity CLI v1.5.15）"
+      "what": "命令行会话长到多大自动压缩。可以写 token 数（700000）、带 K 或 M 的简写（800K、0.5M）、或百分比（80%），不能超过模型的上下文上限。命令行 1.5.15 起对所有支持的模型生效，/context 和 /model 里能看到生效的值。只管命令行；桌面 app 的官方文档没有给出对应的设置。经 agy acp 启动的会话（T3 Code、Paseo、Orca 这类客户端走的就是它）可能不认这个变量：官方仓库第 1812 号问题单里，多位用户在 1.5.16 到 1.5.21 上报告设了也照旧在约 51 万 token 才压缩。维护者给这张单标了 bug 并指派了人，到 2026-12-04 还开着，没有官方的文字答复；这一句依据的是用户报告，本清单没有做实验核过。",
+      "source": "https://antigravity.google/docs/changelog（Antigravity CLI v1.5.15）；ACP 那一句：https://github.com/google-antigravity/antigravity-cli/issues/1812"
+    },
+    {
+      "key": "/effort",
+      "where": "command",
+      "default": "看模型（多数可调档的 Gemini 模型默认 Medium）",
+      "what": "命令行里当前模型每一轮用多少思考：low / medium / high，个别模型还有 xhigh 或 max，固定档位的模型（比如 Orchestrator）调不了。用 /effort 选了之后，这一档会存进 ~/.gemini/antigravity-cli/settings.json，成为以后新会话的默认；启动参数 --effort 只管这一次，不改存下的默认。档位低，回得快、思考少，难题上可能答得差。",
+      "source": "https://antigravity.google/docs/cli/commands/effort；默认档见 https://antigravity.google/docs/models",
+      "verified": "2026-12-04"
     },
     {
       "key": "mcpServers.<名字>.disabled",
