@@ -4,6 +4,8 @@
 
 # suyuan-skill
 
+**Claude Cleanup for Windows** supports read-only audits, SHA-256 verified backups, reversible cache cleanup, CLI logout and Taipei time zone setup. To preview a cleanup, run <code>py -3 claude-cleanup/scripts/claude_cleanup.py --audit</code> from the repository root. [Windows guide](./claude-cleanup/SKILL.md#windows-本机清理)
+
 I'm Suyuan (X: [@suyuan1711](https://x.com/suyuan1711)), and I build agent products at an AI startup. These are skills I've refined over and over, and I keep updating them.
 
 A skill is a manual written for your agent: once it's installed, the agent follows it whenever you bring up something it covers.

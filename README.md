@@ -95,15 +95,15 @@ AI 交出来的东西，常常挑不出错，可换谁来写都差不多。break
 基于 [skychentian/GET-biji](https://github.com/skychentian/GET-biji) 改的，经作者同意收录：同步部分是原作者写的，逐字稿脚本是我加的。
 
 <a id="claude-cleanup"></a>
-### claude-cleanup：清理本机的 Claude 记录，给开局上下文瘦身
+### claude-cleanup（Windows / macOS）
 
-两件事。
+**Windows 版。** 支持只读审计、SHA-256 校验备份、可恢复的缓存隔离、CLI 退出登录和台北时区设置。历史会话、Skills 和 Hooks 受保护。先运行 <code>py -3 claude-cleanup/scripts/claude_cleanup.py --audit</code> 查看清单。[Windows 使用说明](./claude-cleanup/SKILL.md#windows-本机清理)
 
 **清理本机记录（macOS）。** 被封过号的电脑不用换，把 Claude Code 和 Claude 桌面版留在本机的东西清掉就行。动手前先把 `~/.claude` 完整复制一份并逐个校验，`~/.claude.json` 也备份。可再生的缓存和日志自动清；轮换本地 ID、退出 CLI 登录、重置桌面版、把系统时区改成台北，这几样由你一项项选。清掉的东西只挪进一个带时间戳的废纸篓目录，不永久删除。你的会话记录、Skills、Hooks、设置都在保护名单里，不动。最后列出完整清单，你自己在终端里输入 `CONFIRM` 才开始写盘。
 
 Claude Code 不能清理它自己正在用的 `~/.claude`，所以清理这一步要用 Codex 或普通终端来跑；在 Claude Code 里只能做只读体检。
 
-> 执行这个 skill 帮我清理：https://github.com/suyuan2022/suyuan-skill/tree/main/claude-cleanup
+[查看当前分支的 claude-cleanup 操作指南](./claude-cleanup/SKILL.md)
 
 **开局上下文瘦身（macOS、Windows 都行）。** Claude Code 每次开局都要先读一遍工具、MCP、skill、插件的说明，装多了白占上下文。它先实测开局占了多少、哪些近期没用过、各自关掉能省多少，跟你确认后只改 `~/.claude/settings.json` 里你同意的那几项，改之前先备份，每一项都能改回去，新开会话生效。
 
