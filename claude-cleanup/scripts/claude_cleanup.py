@@ -682,7 +682,7 @@ def main(argv: list[str] | None = None) -> int:
         for stream in (sys.stdout, sys.stderr):
             stream.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="安全审计和清理 Claude 本机状态，或给开局上下文瘦身")
-    parser.add_argument("--audit", action="store_true", help="只读审计（本机清理，仅 macOS）")
+    parser.add_argument("--audit", action="store_true", help="只读审计（本机清理，macOS / Windows）")
     parser.add_argument("--context", action="store_true", help="上下文瘦身只读报告：配置位置，各工具、MCP、skill 的用量")
     parser.add_argument("--measure", action="store_true", help="用 claude -p /context 测开局占用，并模拟关掉几项能省多少")
     parser.add_argument("--days", type=int, default=60, help="--context 统计最近多少天，默认 60")
@@ -728,6 +728,13 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"测量失败：{error}。用量统计不受影响，开局占用请改看 Context 面板。", file=sys.stderr)
                 return 2
         return 0
+    if sys.platform == "win32":
+        from windows_cleanup import run
+        try:
+            return run(home, args.audit, bool(os.environ.get("CLAUDECODE")), claude_exe)
+        except (OSError, ValueError, RuntimeError, EOFError, subprocess.SubprocessError) as error:
+            print(f"已停止；请核对上方已完成步骤：{error}", file=sys.stderr)
+            return 2
     if sys.platform != "darwin":
         print("本机清理目前只支持 macOS；上下文瘦身（--context、--measure）各平台都能用。", file=sys.stderr)
         return 2
