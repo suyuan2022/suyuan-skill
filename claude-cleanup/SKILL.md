@@ -7,7 +7,7 @@ description: 在 Windows 上审计、备份和隔离缓存，在 macOS 上安全
 
 先分清用户要哪件事：
 
-- **本机清理**（macOS 见下文，Windows 见下一节）：清缓存和日志、轮换本地 ID、重置登录态、移除应用、改时区。照下面的「运行顺序」用随附脚本执行。
+- **本机清理**：Windows 支持校验备份、缓存隔离、CLI 退出登录和设置时区。macOS 的操作范围及顺序见下方专节。
 - **上下文瘦身**（macOS、Windows 都行）：开局上下文太大，想关掉用不上的工具、MCP、skill、插件来省 token；也包括问 Claude Code 的全局配置在哪、怎么写。读 [`references/context-slim.md`](references/context-slim.md) 照做。
 
 怎么分工：高风险、不可逆的操作只在终端跑脚本，由用户自己输入 CONFIRM；可逆的设置修改由 agent 在对话里讲清楚、得到用户同意后直接改。
@@ -21,9 +21,9 @@ py -3 scripts/claude_cleanup.py --audit
 py -3 scripts/claude_cleanup.py
 ~~~
 
-先正常退出 Claude Code 和桌面端。核对缓存清单、可选的 CLI 退出登录和台北时区后，在终端输入 CONFIRM。默认配置目录的普通文件逐份复制并校验 SHA-256，备份位置为用户目录下 Claude-Backups 的时间戳子目录。manifest.json 记录目录、文件摘要及链接类型、目标和目录标记；链接保存为静态清单，不遍历其外部目标。恢复时先退出 Claude，按清单恢复普通文件；用 Windows 对应的符号链接或目录联接还原链接。备份含账号凭据，应限制访问。
+先正常退出 Claude Code 和桌面端。核对缓存清单、可选的 CLI 退出登录和台北时区后，在终端输入 CONFIRM。默认配置目录的普通文件逐份复制并校验 SHA-256，备份位置为用户目录下 Claude-Backups 的时间戳子目录。manifest.json 记录目录、文件摘要及链接类型、目标和目录标记；链接保存为静态清单，不遍历其外部目标。恢复时先退出 Claude，按清单恢复普通文件；用 Windows 对应的符号链接或目录联接还原链接。时间戳目录在校验完成后才发布；失败留下的 .partial 目录不能视为完整备份。复制凭据前会把备份目录的访问权限限制为当前用户。
 
-只隔离 cache 和 stats-cache.json，遇到链接、JSONL、CLAUDE.md、Skills 或 Hooks 即保留整个目标。隔离项在本次备份的 quarantine 中。使用 CLI 自带的 auth logout，不重写设备标识或凭据库。时区用 tzutil 设置；自动设置时区需在系统设置中关闭。自定义配置目录不执行清理。中途出错时保留已完成的备份和隔离项，按终端报告核对。上下文检查继续使用 --context 和 --measure。
+只隔离 cache 和 stats-cache.json，遇到链接、JSONL、下列保护范围内的名称，或 .git、.codex、usage-data 时，保留整个缓存目标。隔离项在本次备份的 quarantine 中。同卷移动保留原文件访问权限；这一步不会重写原 ACL。中途失败时，先退出 Claude，检查 quarantine 中已经移动的条目，只将原位置仍为空的条目按原名移回。使用 CLI 自带的 auth logout，不重写设备标识或凭据库。时区用 tzutil 设置；自动设置时区需在系统设置中关闭。自定义配置目录不执行清理。中途出错时保留已完成的备份和隔离项，按终端报告核对。上下文检查继续使用 --context 和 --measure。
 
 ## macOS 本机清理
 

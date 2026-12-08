@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""在 macOS 上审计并安全清理 Claude Code / Claude Desktop 本机状态。"""
+"""审计与清理 Claude 本机状态，支持 macOS 和 Windows。"""
 
 from __future__ import annotations
 
@@ -729,14 +729,15 @@ def main(argv: list[str] | None = None) -> int:
                 return 2
         return 0
     if sys.platform == "win32":
-        from windows_cleanup import run
+        import runpy
+        run = runpy.run_path(str(pathlib.Path(__file__).with_name("windows_cleanup.py")))["run"]
         try:
-            return run(home, args.audit, bool(os.environ.get("CLAUDECODE")), claude_exe)
+            return run(home, args.audit, bool(os.environ.get("CLAUDECODE")), claude_exe, PROTECTED)
         except (OSError, ValueError, RuntimeError, EOFError, subprocess.SubprocessError) as error:
             print(f"已停止；请核对上方已完成步骤：{error}", file=sys.stderr)
             return 2
     if sys.platform != "darwin":
-        print("本机清理目前只支持 macOS；上下文瘦身（--context、--measure）各平台都能用。", file=sys.stderr)
+        print("本机清理支持 macOS 和 Windows；上下文瘦身（--context、--measure）各平台都能用。", file=sys.stderr)
         return 2
     if running_under_claude() and not args.audit:
         print("拒绝执行：当前脚本由 Claude Code 启动。请改用 Codex 或普通终端；这里只允许 --audit。", file=sys.stderr)
