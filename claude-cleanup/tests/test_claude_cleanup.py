@@ -472,10 +472,10 @@ class ContextSlimTests(unittest.TestCase):
         self.assertEqual(self.run_quiet(home, ["--probe"], run_claude=mock.Mock(return_value=ok)), (0, "claude -p 正常回复：好"))
         self.assertEqual(self.run_quiet(home, ["--probe"], run_claude=mock.Mock(return_value=bad))[0], 2)
 
-    def test_cleanup_refuses_outside_macos(self):
+    def test_cleanup_refuses_unsupported_platform(self):
         home = self.home()
         with (
-            mock.patch.object(cleanup.sys, "platform", "win32"),
+            mock.patch.object(cleanup.sys, "platform", "linux"),
             mock.patch.object(sys.stdout, "reconfigure", create=True),
             mock.patch.object(sys.stderr, "reconfigure", create=True),
         ):
