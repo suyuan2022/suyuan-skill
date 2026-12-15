@@ -1,0 +1,659 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>示范页：开张一年的面包店</title>
+<!--
+  这是 figure-page 的示范页，内容是虚构的（一家社区面包店），只为示范每种图怎么画。
+  做新页面：把这个文件拷过去改名，留下 <style>、<body> 开头那段 <svg>（手绘的线靠它）和最底下的 <script>，把块换成你的内容。
+  每种图上面有一段注释：什么内容用它、改的时候动哪里。示范里没有合适的图，就照同一套画法专门画一张。
+
+  画法只有一套：细墨线，线轻轻抖；颜色是淡彩，故意错开一点铺在墨线后面；图表和实物都这么画。
+    SVG 里：图形都放进 <g class="hd">，字放在它外面。
+            墨线用 class="o"（细一点加 thin，蓝线加 acc，橙线加 hi，红线加 bad，要盖住后面的加 p）。
+            淡彩：把同一个形状再写一遍放在墨线前面，class 换成 "w w-acc"（蓝）、"w w-gray"（灰）、"w w-hi"（橙）、"w w-sun"（暖黄）。
+            画布宽度：整行的图 viewBox 宽 1120；放在并排两张卡片（.two）里的图，viewBox 宽 500 左右，不然字会缩得太小。
+            虚点线用 class="dash"，只在场景图解里用，表示东西从这一处送到下一处，末端画一个箭头尖。别处不要用它连来连去，读者看不出它表示什么。
+    HTML 里：柱子、分段条、圈层这些零件已经写好了手绘的边和淡彩，照着用就行。
+
+  这些图（在文件里搜「图：」能跳到）：
+    全页图      放在开头：一张图交代全页几块内容之间的关系
+    场景图解    把实物和场面画出来，数标在东西旁边
+    时间带      一天或一周里，什么时候发生什么、持续多久
+    小格子      一个整体分成几份；一个数远大于其他时也用它
+    折断的长条  几个东西比多少，其中一个远大于其他
+    并排柱      两三个东西比大小
+    分段条      一个整体分成几份
+    点阵        一百个里有几个
+    逐级变短    一步一步剩下多少
+    单位方块    几倍
+    折线        一段时间里涨了还是跌了
+    圈层        一层包一层的防线或范围
+    前后对照    同一样东西改之前和改之后
+    简笔实物    设备、物件、地点，各带一个数
+-->
+<style>
+:root {
+  --bg: #f5f6f8; --paper: #ffffff;
+  --ink: #1b1f2a; --ink2: #4b5261; --ink3: #8b91a0; --line: #e2e5eb;
+  --accent: #2563eb; --wash: #cfe0ff; --accent-mid: #a9c4fb;   /* 蓝：当前的、要读者先看的、赢的那个 */
+  --hi: #d9661f; --hi-wash: #fbdcc0;                            /* 橙：第二个要区分开的类别，用得比蓝少 */
+  --gray: #e6ebf3; --sun: #ffe9b0;                              /* 灰：其余的；暖黄：太阳、面包这类本来就是暖色的东西 */
+  --bad: #c62828; --bad-wash: #fbd5d5;                          /* 红：只给出问题的、丢掉的、被拦下的 */
+  --big: 44px;
+  --font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 17px/1.7 var(--font); -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 0 40px 120px; }
+em { font-style: normal; color: var(--accent); }
+em.bad { color: var(--bad); }
+.nb { white-space: nowrap; }   /* 标题里一个分句包一个 .nb，折行只会折在分句之间 */
+
+/* 开头：一句结论，下面一张全页图 */
+.hero { padding: 96px 0 0; }
+.eyebrow { font-size: 15px; color: var(--ink3); letter-spacing: .1em; }
+h1 { font-size: 50px; line-height: 1.18; font-weight: 750; letter-spacing: -.02em; margin: 16px 0 0; }
+h1 small { display: block; font-size: .5em; font-weight: 600; color: var(--ink2); letter-spacing: 0; margin-top: 14px; }
+.hero .fig { margin-top: 48px; }
+
+/* 一块：小标签、一句带数字的结论、一张图、图讲不了的一两句 */
+.blk { padding-top: 64px; }
+.kicker { font-size: 15px; font-weight: 650; color: var(--ink3); }
+.kicker i { font: 600 15px/1 var(--mono); font-style: normal; color: var(--accent); margin-right: 10px; }
+h2 { font-size: 34px; line-height: 1.25; font-weight: 750; letter-spacing: -.015em; margin: 10px 0 0; }
+.fig { margin-top: 36px; background: var(--paper); border: 1px solid var(--line); border-radius: 18px; padding: 44px 48px; }
+.fig + .fig { margin-top: 20px; }
+.fig svg { display: block; width: 100%; height: auto; overflow: visible; }
+.fig > h3, .half > h3 { margin: 0 0 28px; font-size: 19px; font-weight: 650; }
+.fig > h3 small, .half > h3 small { font-size: 15px; font-weight: 400; color: var(--ink2); margin-left: 10px; }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; margin-top: 36px; }
+.two > .fig { margin-top: 0; display: flex; flex-direction: column; }
+.two > .fig > :last-child { margin-top: auto; margin-bottom: auto; }   /* 两张并排的卡片一高一矮时，矮的那张内容上下居中 */
+.why { font-size: 18px; line-height: 1.7; color: var(--ink2); max-width: 44em; margin: 28px 0 0; }
+.why b { color: var(--ink); font-weight: 650; }
+
+/* SVG 里的字 */
+svg text { font-family: var(--font); fill: var(--ink); font-size: 16px; }
+svg .t2 { fill: var(--ink2); font-size: 15px; }
+svg .t3 { fill: var(--ink3); font-size: 13px; }
+svg .tb { font-weight: 650; }
+svg .tag { font-size: 15px; font-weight: 650; }
+svg .num { font-size: var(--big); font-weight: 750; fill: var(--accent); letter-spacing: -.02em; }
+
+/* SVG 里的手绘：墨线、淡彩、虚点线。图形放进 g.hd，线就会轻轻抖；底下的脚本会自动再描一遍 */
+.hd { filter: url(#ink); }
+.hd2 { filter: url(#ink2); opacity: .4; pointer-events: none; }
+.hd2 * { fill: none !important; } .hd2 text, .hd2 use, .hd2 .dash { display: none; }
+.o { fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }   /* 线宽不跟着放大缩小变，整页的线一样细 */
+.o.thin { stroke-width: 1.5; } .o.acc { stroke: var(--accent); } .o.hi { stroke: var(--hi); } .o.bad { stroke: var(--bad); } .o.mute { stroke: var(--ink3); }
+.o.p { fill: var(--paper); }
+.w { transform: translate(5px, 5px); }   /* 淡彩比墨线往右下错开 5 */
+.w-acc { fill: var(--wash); } .w-gray { fill: var(--gray); } .w-hi { fill: var(--hi-wash); } .w-sun { fill: var(--sun); } .w-bad { fill: var(--bad-wash); }
+.f-acc { fill: var(--accent); } .f-ink { fill: var(--ink); } .f-gray { fill: var(--gray); } .f-wash { fill: var(--wash); } .f-hi { fill: var(--hi); } .f-bad { fill: var(--bad); } .f-paper { fill: var(--paper); }
+.dash { fill: none; stroke: var(--accent-mid); stroke-width: 2.6; stroke-dasharray: 1 7; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.dash.bad { stroke: var(--bad); }
+
+/* HTML 里的手绘框：::before 画一圈抖的墨线，淡彩错开铺在后面，里面的字不受影响。
+   换淡彩的颜色设 --fill，换墨线的颜色设 --edge。 */
+.col .bar, .stack i, .steps i, .ring, .core, .hb { position: relative; isolation: isolate; }
+.col .bar::before, .stack i::before, .steps i::before, .ring::before, .core::before, .hb::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  border: 2px solid var(--edge, var(--ink)); border-radius: inherit;
+  background: linear-gradient(var(--fill, transparent), var(--fill, transparent)) 5px 5px / 100% 100% no-repeat border-box;
+  box-shadow: 5px 5px 0 var(--fill, transparent);
+  filter: url(#ink);
+}
+
+/* 大数字：一个数配一行它是什么 */
+.stat strong { display: block; font-size: var(--big); line-height: 1.05; font-weight: 750; letter-spacing: -.02em; color: var(--accent); }
+.stat strong small { font-size: .4em; font-weight: 650; margin-left: 4px; letter-spacing: 0; }
+.stat span { font-size: 15px; color: var(--ink2); }
+.stat.bad strong { color: var(--bad); } .stat.ink strong { color: var(--ink); }
+
+/* 并排柱 */
+.duel { display: flex; gap: 48px; align-items: flex-end; padding: 0 24px; position: relative; }
+.duel::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 12px; border-top: 2.4px solid var(--ink); filter: url(#ink); }
+.col { flex: 1; display: flex; flex-direction: column; align-items: center; }
+.col .val { font-size: var(--big); font-weight: 750; letter-spacing: -.02em; line-height: 1.1; margin-bottom: 10px; }
+.col .val small { font-size: .45em; margin-left: 2px; }
+.col .bar { width: 100%; max-width: 170px; height: calc(var(--v) * 2.2px); border-radius: 5px 5px 0 0; --fill: var(--gray); }
+.col.win .bar { --fill: var(--wash); --edge: var(--accent); } .col.win .val { color: var(--accent); }
+.duelfoot { display: flex; gap: 48px; padding: 18px 24px 0; }
+.duelfoot div { flex: 1; text-align: center; }
+.duelfoot b { display: block; font-size: 18px; }
+.duelfoot span { display: block; font-size: 15px; color: var(--ink2); }
+
+/* 分段条 */
+.stack { display: flex; height: 56px; gap: 10px; }
+.stack i { flex: var(--v) 0 0; border-radius: 6px; --fill: var(--gray); }
+.stack i.keep { --fill: var(--wash); --edge: var(--accent); }
+.stackfoot { display: flex; gap: 10px; margin-top: 18px; }
+.stackfoot div { flex: var(--v) 0 0; min-width: 0; padding-right: 6px; }
+.stackfoot b { display: block; font-size: 22px; font-weight: 750; line-height: 1.2; }
+.stackfoot span { display: block; font-size: 14px; line-height: 1.4; color: var(--ink2); }
+.stackfoot .keep b { color: var(--accent); }
+
+/* 点阵、小格子、单位方块：一个点或一格是一份 */
+.dots { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: var(--dgap, 5px); filter: url(#inks); }   /* 点和格子排得整齐，只让边线轻轻抖一点 */
+.dots i { aspect-ratio: 1; border-radius: 50%; border: 1.6px solid var(--ink3); background: var(--paper); }
+.dots.sq i { border-radius: 3px; }
+.dots i.hit { background: var(--wash); border-color: var(--accent); }
+.dots i.on, .dots i.c2 { background: var(--ink); border-color: var(--ink); }
+.dots i.c3 { background: var(--hi-wash); border-color: var(--hi); }
+.dots i.c4 { background: var(--gray); border-color: var(--ink3); }
+.dots i.lost { background: var(--bad-wash); border-color: var(--bad); }
+.dots i.off { border-color: var(--bad); border-style: dashed; }
+.dotfig { display: grid; grid-template-columns: var(--dw, 200px) minmax(0, 1fr); gap: 44px; align-items: center; }
+.legend { display: grid; gap: 12px; }
+.legend div { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 12px; align-items: center; font-size: 17px; }
+.legend .dots { --cols: 1; width: 22px; }
+.legend b { font-weight: 650; } .legend span { font-size: 20px; font-weight: 750; }
+.legend small { font-size: 14px; font-weight: 400; color: var(--ink2); margin-left: 8px; }
+
+/* 逐级变短 */
+.steps { display: grid; gap: 14px; }
+.steps div { display: grid; grid-template-columns: 9em minmax(0, 1fr); gap: 16px; align-items: center; font-size: 16px; }
+.steps i { display: flex; align-items: center; height: 38px; width: max(calc(var(--v) * 1%), 12px); border-radius: 4px; --fill: var(--gray); }
+.steps i b { position: absolute; left: calc(100% + 16px); font-size: 22px; font-weight: 750; font-style: normal; white-space: nowrap; }
+.steps div.last i { --fill: var(--wash); --edge: var(--accent); } .steps div.last b { color: var(--accent); }
+
+/* 单位方块 */
+.times { display: flex; align-items: flex-end; gap: 28px; }
+.times figure { margin: 0; } .times figcaption { font-size: 15px; color: var(--ink2); margin-top: 8px; white-space: nowrap; }
+.times .dots { --dgap: 6px; }
+
+/* 圈层 */
+.ring { border-radius: 22px; padding: 14px 22px 22px; --edge: var(--ink3); }
+.ring > header { display: flex; justify-content: space-between; align-items: baseline; font-size: 16px; font-weight: 650; margin-bottom: 14px; }
+.ring > header span { font-size: 15px; font-weight: 600; color: var(--ink2); }
+.ring > header span.bad { color: var(--bad); }
+.ring .ring { border-radius: 16px; --edge: var(--ink2); }
+.ring .ring .ring { border-radius: 12px; --edge: var(--ink); }
+.core { border-radius: 8px; padding: 14px 18px; font-size: 18px; font-weight: 650; text-align: center; --fill: var(--wash); --edge: var(--accent); }
+
+/* 前后对照 */
+.ba { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.ba > div { padding: 0 32px; }
+.ba > div:first-child { padding-left: 0; } .ba > div + div { border-left: 1px solid var(--line); padding-right: 0; }
+.ba .lab { font-size: 15px; font-weight: 650; color: var(--ink3); margin-bottom: 16px; }
+.ba .now .lab { color: var(--accent); }
+.queue { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px; }
+.queue::before { content: attr(data-at); flex: none; width: 100%; font-size: 14px; color: var(--ink2); }
+.queue i { flex: none; width: 16px; height: 16px; border-radius: 50%; border: 1.6px solid var(--ink3); background: var(--gray); filter: url(#inks); }
+.ba .now .queue i { border-color: var(--accent); background: var(--wash); }
+.ba .stat { margin-top: 18px; }
+
+/* 简笔实物 */
+.things { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 32px; align-items: start; }
+.thing svg { width: 100%; max-width: 180px; }
+.thing b { display: block; font-size: 18px; margin-top: 10px; }
+.thing .stat strong { font-size: 34px; margin-top: 4px; }
+.thing.star b { color: var(--accent); }
+</style>
+</head>
+<body>
+<!-- 手绘的线靠这三个滤镜：ink 让线轻轻抖，inks 抖得更轻（给点阵和小格子用），ink2 给自动描的第二遍用。这段留着别删。 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <filter id="ink" x="-20%" y="-50%" width="140%" height="200%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter>
+  <filter id="inks" x="-20%" y="-50%" width="140%" height="200%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="1.2" xChannelSelector="R" yChannelSelector="G"/></filter>
+  <filter id="ink2" x="-20%" y="-50%" width="140%" height="200%"><feTurbulence type="fractalNoise" baseFrequency="0.024" numOctaves="2" seed="19"/><feDisplacementMap in="SourceGraphic" scale="4.4" xChannelSelector="G" yChannelSelector="R"/></filter>
+</defs></svg>
+
+<div class="wrap">
+
+<header class="hero">
+  <div class="eyebrow">示范页 · 内容是虚构的 · 2026</div>
+  <h1><span class="nb">开张一年，</span><span class="nb"><em>六成生意</em>靠回头客</span><small>一家社区面包店的账本</small></h1>
+  <div class="fig">
+    <!-- 图：全页图。放在开头，一张图交代全页有哪几块、它们之间是什么关系。
+         这里的关系是：左边四路客人进店，店里有后面四块要讲的事。两支箭头就是这两层意思，箭头旁边各写了一个词。
+         线和箭头只在说得出意思时才画，并把这个意思用一个词写在旁边（进店、遥控、送到下一关）；说不出就不画线，并排摆着就行。
+         你的材料换一种关系就换一种摆法（谁流向谁、谁围着谁、谁在谁后面），别退回成一排文字目录，也别照搬这里的左右两列。
+         怎么改：每一块画成两三笔认得出的小实物，旁边只写两行：这块的名字，和它最要紧的一个数。名字用读者认得的话。
+         图上的编号 ①②③ 和下面各块的编号一一对应，有几块就标几个；大标题里要是说了「几块」「几件事」，数也要对得上。
+         这张图是让人知道后面有什么，不是把全页的数都搬上来：字超过二十条就太多了。 -->
+    <svg viewBox="0 0 1160 300" role="img" aria-label="全页五块：四路客人进店，然后是店里的一天、钱、回头客和三道关">
+      <g class="hd">
+        <path class="w w-acc" d="M154,96 H192 a4,4 0 0 1 4,4 V122 a4,4 0 0 1 -4,4 H172 L162,136 V126 H154 a4,4 0 0 1 -4,-4 V100 a4,4 0 0 1 4,-4 Z"/>
+        <rect class="w w-acc" x="156" y="176" width="34" height="30" rx="4"/>
+        <rect class="w w-acc" x="500" y="118" width="120" height="86" rx="4"/>
+        <path class="w w-hi" d="M494,118 L506,94 H614 L626,118 Z"/>
+        <circle class="w w-sun" cx="938" cy="45" r="17"/><path class="w w-sun" d="M914,134 V112 c0,-18 48,-18 48,0 V134 Z"/>
+        <path class="o" d="M236,162 C300,158 400,166 470,161 m-11,-8 l11,8 l-11,7"/>
+        <path class="o" d="M650,162 C720,158 810,166 880,161 m-11,-8 l11,8 l-11,7"/>
+        <circle class="o" cx="173" cy="33" r="7"/><path class="o" d="M173,40 V54 M173,45 l-8,6 M173,45 l8,4 M173,54 l-7,11 M173,54 l7,11"/>
+        <path class="o p" d="M154,96 H192 a4,4 0 0 1 4,4 V122 a4,4 0 0 1 -4,4 H172 L162,136 V126 H154 a4,4 0 0 1 -4,-4 V100 a4,4 0 0 1 4,-4 Z"/><path class="o thin" d="M159,106 H186 M159,115 H178"/>
+        <rect class="o p" x="156" y="176" width="34" height="30" rx="4"/><path class="o" d="M164,176 v-5 a9,9 0 0 1 18,0 v5"/>
+        <circle class="o" cx="165" cy="250" r="7"/><circle class="o" cx="184" cy="254" r="6"/><path class="o" d="M152,278 c0,-16 26,-16 26,0 M176,279 c1,-12 18,-12 19,0"/>
+        <rect class="o" x="500" y="118" width="120" height="86" rx="4"/>
+        <path class="o" d="M494,118 L506,94 H614 L626,118 Z M494,118 q11,12 22,0 q11,12 22,0 q11,12 22,0 q11,12 22,0 q11,12 22,0 q11,12 22,0"/>
+        <rect class="o p" x="548" y="154" width="26" height="50" rx="3"/><circle class="f-ink" cx="568" cy="180" r="2"/>
+        <rect class="o p" x="512" y="150" width="28" height="24" rx="3"/><path class="o thin" d="M517,169 c2,-11 16,-11 18,0 Z"/>
+        <rect class="o p" x="582" y="150" width="28" height="24" rx="3"/><path class="o thin" d="M587,169 c2,-11 16,-11 18,0 Z"/>
+        <circle class="o" cx="938" cy="45" r="17"/><path class="o" d="M938,45 V34 M938,45 l8,5"/>
+        <rect class="f-acc" x="953" y="112" width="9" height="22"/>
+        <path class="o" d="M914,134 V112 c0,-18 48,-18 48,0 V134 Z"/><path class="o thin" d="M926,106 l4,7 M938,103 l4,7"/>
+        <circle class="o" cx="928" cy="176" r="7"/><path class="o" d="M914,206 c0,-18 28,-18 28,0"/>
+        <path class="o acc" d="M950,204 c20,-4 20,-30 0,-34 m7,-6 l-7,6 l8,5"/>
+        <path class="o" d="M910,284 v-26 a8,8 0 0 1 16,0 v26 M930,284 v-26 a8,8 0 0 1 16,0 v26 M950,284 v-26 a8,8 0 0 1 16,0 v26"/>
+      </g>
+      <g text-anchor="end"><text x="136" y="42" class="tb">路过顺手买</text><text x="136" y="62" class="t2">160 单</text>
+        <text x="136" y="112" class="tb">小区群接龙</text><text x="136" y="132" class="t2">80 单</text>
+        <text x="136" y="188" class="tb">外卖平台</text><text x="136" y="208" class="t2">56 单</text>
+        <text x="136" y="260" class="tb">老客带新客</text><text x="136" y="280" class="t2">24 单</text></g>
+      <text x="140" y="14" text-anchor="middle" class="tag" style="fill:var(--ink2)">① 客人从哪来</text><text x="352" y="148" text-anchor="middle" class="t2">进店</text><text x="765" y="148" text-anchor="middle" class="t2">店里的四件事</text>
+      <text x="560" y="234" text-anchor="middle" class="tb" style="font-size:19px">每天 320 单</text>
+      <text x="980" y="42" class="tb">② 一天怎么过</text><text x="980" y="62" class="t2">凌晨 4 点开工</text>
+      <text x="980" y="112" class="tb">③ 钱去哪了</text><text x="980" y="132" class="t2">12 元的面包剩 1.8 元</text>
+      <text x="980" y="186" class="tb">④ 回头客</text><text x="980" y="206" class="t2">100 个新客，31 个再来</text>
+      <text x="980" y="262" class="tb">⑤ 三道关</text><text x="980" y="282" class="t2">一年拦下 46 炉</text>
+    </svg>
+  </div>
+</header>
+
+<section class="blk" id="b1">
+  <div class="kicker"><i>1</i>客人从哪来</div>
+  <h2><span class="nb">每天 <em>320 单</em>，</span><span class="nb">一半是路过顺手买的</span></h2>
+  <div class="fig">
+    <!-- 图：小格子。什么时候用：一个整体由几类凑成，要看每类占多少。一格是固定的一份（这里一格 10 单），读者数格子就知道。
+         其中一类远大于其他时更要用它：不会画出一大块压住别人。
+         怎么改：左边 data-seg 写「类名:格数」，按顺序排；类名用 hit（蓝）、c2（黑）、c3（橙）、c4（灰）。格数 = 这类的数 ÷ 一格代表多少，四舍五入。
+         右边一行对一类：同样类名的一格、名字、数。总格数控制在 150 格以内。 -->
+    <div class="dotfig" style="--dw:330px">
+      <div class="dots sq" style="--cols:8" data-seg="hit:16,c2:8,c3:6,c4:2"></div>
+      <div class="legend">
+        <div><i class="dots sq" data-seg="hit:1"></i><b>路过顺手买</b><span>160<small>单，占一半</small></span></div>
+        <div><i class="dots sq" data-seg="c2:1"></i><b>小区群接龙</b><span>80<small>单</small></span></div>
+        <div><i class="dots sq" data-seg="c3:1"></i><b>外卖平台</b><span>56<small>单</small></span></div>
+        <div><i class="dots sq" data-seg="c4:1"></i><b>老客带来的新客</b><span>24<small>单</small></span></div>
+        <div style="font-size:14px;color:var(--ink2)"><i></i><span style="font-size:14px;font-weight:400">一格是 10 单，一共 32 格</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="fig">
+    <h3>吐司一年卖 9.8 万个，是第二名的 10 倍多<small>单位：个</small></h3>
+    <!-- 图：折断的长条。什么时候用：几个东西比多少，其中一个远大于其他。照同一把尺画，小的几根会短得看不见；所以最长那根中间折一下，其余的才看得清。
+         怎么改：先定小的那几根的尺（这里 300 宽 = 9,200），最长那根画到 980 为止，中间留一个锯齿口；下面写一句它实际要长多少倍。
+         差距在五倍以内就别折，用并排柱照实画。 -->
+    <svg viewBox="0 0 1120 240" role="img" aria-label="四种面包一年卖出的个数，吐司远多于其他三种">
+      <g class="hd">
+        <path class="w w-acc" d="M212,30 H700 l8,7.5 l-8,7.5 l8,7.5 l-8,7.5 H212 Z"/><path class="w w-acc" d="M718,30 l8,7.5 l-8,7.5 l8,7.5 l-8,7.5 H980 V30 Z"/>
+        <rect class="w w-gray" x="212" y="84" width="300" height="30"/><rect class="w w-gray" x="212" y="130" width="241" height="30"/><rect class="w w-gray" x="212" y="176" width="166" height="30"/>
+        <path class="o acc" d="M212,30 H700 l8,7.5 l-8,7.5 l8,7.5 l-8,7.5 H212 Z"/><path class="o acc" d="M718,30 l8,7.5 l-8,7.5 l8,7.5 l-8,7.5 H980 V30 Z"/>
+        <rect class="o" x="212" y="84" width="300" height="30" rx="2"/><rect class="o" x="212" y="130" width="241" height="30" rx="2"/><rect class="o" x="212" y="176" width="166" height="30" rx="2"/>
+      </g>
+      <g text-anchor="end"><text x="196" y="51" class="tb">吐司</text><text x="196" y="105">可颂</text><text x="196" y="151">贝果</text><text x="196" y="197">蛋挞</text></g>
+      <text x="996" y="53" class="tb" style="fill:var(--accent);font-size:22px">98,000</text>
+      <text x="530" y="105" class="tb">9,200</text><text x="471" y="151" class="tb">7,400</text><text x="396" y="197" class="tb">5,100</text>
+      <text x="212" y="234" class="t3">照同一把尺，吐司那根要长 10 倍多，所以中间折了一下</text>
+    </svg>
+  </div>
+</section>
+
+<section class="blk" id="b2">
+  <div class="kicker"><i>2</i>一天怎么过</div>
+  <h2><span class="nb">凌晨 <em>4 点</em>开工，</span><span class="nb">一天卖两个高峰</span></h2>
+  <div class="fig">
+    <!-- 图：时间带。什么时候用：一天（或一周）里什么时候发生什么、哪段在忙。
+         怎么改：带子从 x=60 到 1060，一小时 = 41.67 宽，每个点和每一段都按真实时间算 x。两类事分别画在带子上方和下方，左边各放一个小标签。
+         带子里直接写这一段是什么（关着门、只有后厨、开门营业）。挨得近的两个点，文字一个朝左一个朝右。
+         月亮、太阳、碗这类小东西让它像一张图，但只放帮读者认时间和认事情的，别堆装饰。 -->
+    <svg viewBox="0 0 1120 290" role="img" aria-label="一天 24 小时里后厨和店面各在什么时候忙">
+      <g class="hd">
+        <rect class="w w-gray" x="226.7" y="150" width="125" height="28"/><rect class="w w-acc" x="351.7" y="150" width="562.5" height="28"/>
+        <rect class="f-acc" x="372.5" y="128" width="62.5" height="12" rx="3"/><rect class="f-acc" x="789.2" y="128" width="62.5" height="12" rx="3"/>
+        <rect class="o" x="60" y="150" width="1000" height="28" rx="6"/><path class="o thin" d="M226.7,150 V178 M351.7,150 V178 M914.2,150 V178"/>
+        <path class="w w-sun" d="M96,44 A25,25 0 1 0 124,84 A20,20 0 0 1 96,44 Z"/><path class="o" d="M96,44 A25,25 0 1 0 124,84 A20,20 0 0 1 96,44 Z"/>
+        <path class="o thin" d="M150,44 v10 m-5,-5 h10 M72,74 v8 m-4,-4 h8"/>
+        <circle class="w w-sun" cx="633" cy="56" r="14"/><circle class="o" cx="633" cy="56" r="14"/>
+        <path class="o thin" d="M633,30 v7 M633,75 v7 M607,56 h7 M652,56 h7 M615,38 l5,5 M646,69 l5,5 M651,38 l-5,5 M620,69 l-5,5"/>
+        <path class="o acc" d="M351.7,150 V112 M914.2,150 V112"/><circle class="f-acc" cx="351.7" cy="110" r="5.5"/><circle class="f-acc" cx="914.2" cy="110" r="5.5"/>
+        <path class="o" d="M226.7,178 V232 M289.2,178 V204"/>
+        <path class="w w-gray" d="M204,236 h46 a23,20 0 0 1 -46,0 Z"/><path class="o p" d="M204,236 h46 a23,20 0 0 1 -46,0 Z"/><path class="o thin" d="M240,236 l12,-18"/>
+        <path class="w w-sun" d="M272,226 v-8 c0,-16 36,-16 36,0 v8 Z"/><path class="o" d="M272,226 v-8 c0,-16 36,-16 36,0 v8 Z"/><path class="o thin" d="M282,210 l4,6 M291,208 l4,6"/>
+      </g>
+      <text x="60" y="118" class="tag" style="fill:var(--accent)">店面</text>
+      <text x="339" y="115" text-anchor="end"><tspan class="tb">07:00</tspan><tspan class="t2" dx="8">开门</tspan></text>
+      <text x="927" y="115"><tspan class="tb">20:30</tspan><tspan class="t2" dx="8">打烊</tspan></text>
+      <text x="372" y="100"><tspan class="tb">早高峰 7:30–9:00</tspan><tspan class="t2" dx="10">卖掉全天四成</tspan></text>
+      <text x="852" y="100" text-anchor="end" class="tb">晚高峰 17:30–19:00</text>
+      <text x="143" y="169" text-anchor="middle" class="t3">关着门</text><text x="289" y="169" text-anchor="middle" class="t3" style="fill:var(--ink2)">只有后厨</text><text x="633" y="169" text-anchor="middle" class="t3" style="fill:var(--accent)">开门营业</text><text x="987" y="169" text-anchor="middle" class="t3">关着门</text>
+      <text x="60" y="198" class="t3">0 点</text><text x="560" y="198" text-anchor="middle" class="t3">12 点</text><text x="1060" y="198" text-anchor="end" class="t3">24 点</text>
+      <text x="60" y="262" class="tag" style="fill:var(--ink2)">后厨</text>
+      <text x="192" y="252" text-anchor="end"><tspan class="tb">04:00</tspan><tspan class="t2" dx="8">和面</tspan></text>
+      <text x="322" y="224"><tspan class="tb">05:30</tspan><tspan class="t2" dx="8">第一炉出炉</tspan></text>
+    </svg>
+  </div>
+</section>
+
+<section class="blk" id="b3">
+  <div class="kicker"><i>3</i>钱去哪了</div>
+  <h2><span class="nb">一个 12 元的面包，</span><span class="nb">最后剩下 <em>1.8 元</em></span></h2>
+  <div class="fig">
+    <!-- 图：分段条。什么时候用：一个整体分成几份，要看每份占多大，而且没有哪一份大到占掉七成以上（有的话用小格子）。
+         怎么改：每段和它下面的字用同一个 --v（就是这份的数）。要读者看的那一段加 .keep。超过六段就把小的并成「其他」。 -->
+    <div class="stack"><i style="--v:4.2"></i><i style="--v:3"></i><i style="--v:1.8"></i><i style="--v:1.2"></i><i class="keep" style="--v:1.8"></i></div>
+    <div class="stackfoot">
+      <div style="--v:4.2"><b>4.2</b><span>面粉黄油等原料</span></div>
+      <div style="--v:3"><b>3.0</b><span>人工</span></div>
+      <div style="--v:1.8"><b>1.8</b><span>房租</span></div>
+      <div style="--v:1.2"><b>1.2</b><span>水电和卖不掉的</span></div>
+      <div class="keep" style="--v:1.8"><b>1.8</b><span>剩下的</span></div>
+    </div>
+  </div>
+  <div class="two">
+    <div class="fig">
+      <h3>同样一单 30 元，自己送多到手 4 元<small>单位：元</small></h3>
+      <!-- 图：并排柱。什么时候用：两三个东西比大小。差得多、差得少都照实画，差一点点本身就是结论。
+           怎么改：--v 是数占满分的百分比（这里是 到手 ÷ 30 × 100）。赢的那根加 .win。柱子上面写数，下面写它是谁。 -->
+      <div class="duel">
+        <div class="col win"><div class="val">24.5</div><div class="bar" style="--v:81.7"></div></div>
+        <div class="col"><div class="val">20.5</div><div class="bar" style="--v:68.3"></div></div>
+      </div>
+      <div class="duelfoot"><div><b>自己送</b><span>店员骑车，三公里内</span></div><div><b>平台送</b><span>平台抽走 4 元</span></div></div>
+    </div>
+    <div class="fig">
+      <h3>现烤的卖一个，赚预包装的 4 倍</h3>
+      <!-- 图：单位方块。什么时候用：「几倍」。一个方块是一份，倍数就是方块的个数，读者自己数得出来。
+           怎么改：data-seg 写「类名:个数」。超过三十倍别用这个，改用折断的长条。 -->
+      <div class="times">
+        <figure><div class="dots sq" style="--cols:1;width:36px" data-seg="c4:1"></div><figcaption>预包装的</figcaption></figure>
+        <figure><div class="dots sq" style="--cols:4;width:162px" data-seg="hit:4"></div><figcaption>当天现烤的</figcaption></figure>
+        <div class="stat" style="margin-left:auto"><strong>4<small>倍</small></strong><span>所以柜台一半留给现烤</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="blk" id="b4">
+  <div class="kicker"><i>4</i>回头客</div>
+  <h2><span class="nb">100 个新客里，</span><span class="nb"><em>31 个</em>一个月内会再来</span></h2>
+  <div class="two">
+    <div class="fig">
+      <!-- 图：点阵。什么时候用：「多少个里有几个」。一个点是一个人或一件东西，比百分比好懂。
+           怎么改：data-seg 写「类名:个数」，按顺序排。要读者看的用 hit（蓝），出问题的用 lost（红）或 off（红虚线圈），其余不写类名。总数超过两百就按比例缩成一百个点。
+           旁边的大数字要让人看出一个点是什么（这里是「31 个」「69 个」，一个点就是一个新客）。
+           点和格子只用来表示数量；别把一百多个勾、叉、小图标排成一片，那样很吵。 -->
+      <div class="dotfig">
+        <div class="dots" style="--cols:10" data-seg="hit:31,:69"></div>
+        <div>
+          <div class="stat"><strong>31<small>个</small></strong><span>一个月内又来了</span></div>
+          <div class="stat ink" style="margin-top:20px"><strong>69<small>个</small></strong><span>只来过这一次</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="fig">
+      <h3>1000 个路过的人，最后 37 个成了回头客</h3>
+      <!-- 图：逐级变短。什么时候用：一步一步往下筛，每步剩多少。
+           怎么改：--v 是这一步 ÷ 第一步 × 70（第一步占 70%，右边留地方写数）。最后一步加 .last。步数别超过五步。 -->
+      <div class="steps">
+        <div><span>路过看见招牌</span><i style="--v:70"><b>1000</b></i></div>
+        <div><span>推门进来</span><i style="--v:12.6"><b>180</b></i></div>
+        <div><span>买了东西</span><i style="--v:8.4"><b>120</b></i></div>
+        <div class="last"><span>一个月内再来</span><i style="--v:2.6"><b>37</b></i></div>
+      </div>
+    </div>
+  </div>
+  <div class="fig">
+    <h3>月营业额一年翻了一倍多，只在第 3 个月跌过<small>单位：万元</small></h3>
+    <!-- 图：折线。什么时候用：一段时间里的涨跌。只标起点、终点和拐点三处，别每个点都标数。
+         怎么改：x 从 40 到 1040 按点数均分；y = 190 − 数 × 11（按你的最大值换比例）。拐点旁边写一句它为什么拐。 -->
+    <svg viewBox="0 0 1120 230" role="img" aria-label="十二个月营业额从 6.2 万涨到 13.8 万，第三个月跌到 4.9 万">
+      <g class="hd">
+        <path class="o mute thin" d="M40,190 C300,188 800,192 1040,190"/>
+        <polyline class="o acc" style="stroke-width:3.4" points="40,121.8 130.9,126.2 221.8,136.1 312.7,118.5 403.6,104.2 494.5,97.6 585.5,89.9 676.4,91 767.3,73.4 858.2,59.1 949.1,50.3 1040,38.2"/>
+        <circle class="f-acc" cx="40" cy="121.8" r="6"/><circle class="f-bad" cx="221.8" cy="136.1" r="6"/><circle class="f-acc" cx="1040" cy="38.2" r="7"/>
+      </g>
+      <text x="40" y="104" class="tb">6.2</text>
+      <text x="221.8" y="164" text-anchor="middle"><tspan class="tb" style="fill:var(--bad)">4.9</tspan><tspan class="t2" dx="8">对面开了一家连锁店</tspan></text>
+      <text x="1018" y="30" text-anchor="end" class="num">13.8</text>
+      <text x="40" y="214" class="t3">开张第 1 个月</text>
+      <text x="1040" y="214" class="t3" text-anchor="end">第 12 个月</text>
+    </svg>
+  </div>
+  <p class="why"><b>为什么盯回头客：</b>拉一个新客要发 8 元的券，老客再来一次不花钱。</p>
+</section>
+
+<section class="blk" id="b5">
+  <div class="kicker"><i>5</i>三道关</div>
+  <h2><span class="nb">每炉面包过三道关，</span><span class="nb">一年拦下 <em class="bad">46 炉</em></span></h2>
+  <div class="fig">
+    <h3>最费工夫的测温交给探针，人只管两头</h3>
+    <!-- 图：场景图解（svg 上加 class="scene"）。什么时候用：讲的是一件事怎么发生、谁在哪一步用什么东西干什么。把实物和场面画出来，读者像在看这件事发生。
+         全页至少要有一张。讲「分几步、每步谁来干」时用它，别画方框加箭头的流程图。
+         怎么改：先列出这件事里读者认得的东西（这里是秤、面包、探针、店长、货架），每样用圆角矩形、圆和几条线画到认得出；
+         按事情发生的顺序从左到右摆在同一条台面线上，用虚点线连起来；每一处上面写「谁：干什么」，旁边标它的数。
+         东西要画得够大：一样东西至少占图高的三分之一，画小了就不像图了。
+         一张场景里的东西控制在五六样，要读者注意的那一处用蓝色。 -->
+    <svg class="scene" viewBox="0 0 1120 300" role="img" aria-label="面包依次过称重、测温、试吃三道关，分别拦下 29、14、3 炉，过了的上架">
+      <g class="hd">
+        <path class="o" d="M40,214 C300,211 800,217 1080,213"/>
+        <path class="dash" d="M260,200 C310,196 380,204 424,200 M676,200 C700,197 720,203 740,200"/><path class="o thin" style="stroke:var(--accent-mid)" d="M415,194 l10,6 l-10,6 M731,194 l10,6 l-10,6"/>
+        <!-- 这里每一处是先照小尺寸画、再整体放大 1.35 倍的（translate 的两个数是 −0.35 × 这一处的中心 x 和 −0.35 × 214）。你自己画时直接按大尺寸画就行，不用套这层放大。 -->
+        <g transform="translate(-66.5 -74.9) scale(1.35)">
+          <rect class="w w-gray" x="150" y="186" width="80" height="28" rx="6"/><path class="w w-sun" d="M158,180 v-14 c0,-22 64,-22 64,0 v14 Z"/>
+          <rect class="o p" x="150" y="186" width="80" height="28" rx="6"/><circle class="o thin" cx="190" cy="200" r="9"/><path class="o thin" d="M190,200 l5,-6"/>
+          <path class="o" d="M146,180 H234 M190,180 V186"/><path class="o" d="M158,180 v-14 c0,-22 64,-22 64,0 v14 Z"/><path class="o thin" d="M176,156 l6,8 M190,153 l6,8 M204,156 l6,8"/>
+        </g>
+        <g transform="translate(-175 -74.9) scale(1.35)">
+          <rect class="w w-gray" x="452" y="204" width="96" height="10" rx="3"/><path class="w w-sun" d="M468,204 v-14 c0,-22 64,-22 64,0 v14 Z"/><rect class="w w-acc" x="574" y="122" width="48" height="32" rx="5"/>
+          <rect class="o p" x="452" y="204" width="96" height="10" rx="3"/><path class="o" d="M468,204 v-14 c0,-22 64,-22 64,0 v14 Z"/>
+          <path class="o acc" d="M522,150 L502,188 M530,142 c16,-12 30,6 44,-2"/><circle class="f-acc" cx="525" cy="145" r="6"/>
+          <rect class="o acc" x="574" y="122" width="48" height="32" rx="5"/><path class="o acc thin" d="M583,139 q5,-8 10,0 t10,0 t10,0"/>
+        </g>
+        <g transform="translate(-294 -74.9) scale(1.35)">
+          <g transform="rotate(-9 786 204)"><path class="w w-sun" d="M772,204 v-14 c0,-16 20,-20 30,-18 l-5,10 l6,8 l-5,14 Z"/><path class="o" d="M772,204 v-14 c0,-16 20,-20 30,-18 l-5,10 l6,8 l-5,14 Z"/></g>
+          <g transform="rotate(9 834 204)"><path class="w w-sun" d="M848,204 v-14 c0,-16 -20,-20 -30,-18 l5,10 l-6,8 l5,14 Z"/><path class="o" d="M848,204 v-14 c0,-16 -20,-20 -30,-18 l5,10 l-6,8 l5,14 Z"/></g>
+          <circle class="o p" cx="884" cy="152" r="12"/><path class="o" d="M862,200 c0,-28 44,-28 44,0 M873,142 c-8,-16 30,-16 22,0"/>
+        </g>
+        <g transform="translate(-364 -74.9) scale(1.35)">
+          <path class="o" d="M970,120 V214 M1080,120 V214 M970,152 H1080 M970,198 H1080"/>
+          <path class="w w-sun" d="M982,152 v-7 c0,-12 30,-12 30,0 v7 Z M1026,152 v-7 c0,-12 30,-12 30,0 v7 Z M1002,198 v-7 c0,-12 30,-12 30,0 v7 Z"/>
+          <path class="o thin" d="M982,152 v-7 c0,-12 30,-12 30,0 v7 Z M1026,152 v-7 c0,-12 30,-12 30,0 v7 Z M1002,198 v-7 c0,-12 30,-12 30,0 v7 Z"/>
+        </g>
+        <path class="dash bad" d="M190,226 V250 M500,226 V250 M840,226 V250"/>
+      </g>
+      <text x="190" y="40" text-anchor="middle"><tspan class="tb">① 店员</tspan><tspan class="t2" dx="8">出炉先称重</tspan></text>
+      <text x="530" y="40" text-anchor="middle" style="fill:var(--accent)"><tspan class="tb">② 探针</tspan><tspan dx="8">自动测中心温度</tspan></text>
+      <text x="840" y="40" text-anchor="middle"><tspan class="tb">③ 店长</tspan><tspan class="t2" dx="8">每炉掰开尝一个</tspan></text>
+      <text x="1019" y="40" text-anchor="middle" class="tb">上架</text>
+      <g text-anchor="middle" class="tb"><text x="190" y="276" style="fill:var(--bad)">拦下 29 炉</text><text x="500" y="276" style="fill:var(--bad)">拦下 14 炉</text><text x="840" y="276" style="fill:var(--bad)">拦下 3 炉</text></g>
+    </svg>
+  </div>
+  <div class="two">
+    <div class="fig">
+      <h3>46 炉里有 29 炉，在最外面一道就拦下了</h3>
+      <!-- 图：圈层。什么时候用：几道防线、几层范围，外面的先拦。
+           怎么改：一层套一层写，每层左边是名字、右边是它的数；最里面的 .core 是被护住的东西。最多四层。
+           右边的数是坏事（拦下的、丢掉的）才加 class="bad" 变红，其余不加。 -->
+      <div class="ring"><header>称重<span class="bad">拦下 29 炉</span></header>
+        <div class="ring"><header>测温<span class="bad">拦下 14 炉</span></header>
+          <div class="ring"><header>试吃<span class="bad">拦下 3 炉</span></header>
+            <div class="core">上架</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="fig">
+      <h3>加开一个自取口，排队从 6 分钟降到 2 分钟</h3>
+      <!-- 图：前后对照。什么时候用：同一样东西改之前和改之后。两边画同一样东西、摆在同一个位置，只让变了的地方不一样。
+           怎么改：左边「以前」右边「现在」；每边一个小图加一个大数。这里一个圆点是一个排队的人。 -->
+      <div class="ba">
+        <div><div class="lab">以前</div>
+          <div class="queue" data-at="收银台"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="stat ink"><strong>6<small>分钟</small></strong><span>平均要等</span></div>
+        </div>
+        <div class="now"><div class="lab">现在</div>
+          <div class="queue" data-at="收银台"><i></i><i></i><i></i><i></i></div>
+          <div class="queue" data-at="自取口"><i></i><i></i></div>
+          <div class="stat"><strong>2<small>分钟</small></strong><span>平均要等</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="fig">
+    <h3>电费六成花在烤箱上</h3>
+    <!-- 图：简笔实物。什么时候用：讲的是几样具体的设备、物件、地点，让读者先认出「是这个东西」，再看它身上的数。
+         怎么改：每样东西一个 200×150 的小画，只用圆角矩形、直线和圆，两三笔认得出就够；重点的那个加 .star、用蓝线和蓝色淡彩。数贴在东西下面。
+         几方各管哪些事也用它：每一方画成一样东西，名字下面写一两行它管什么（照 <span> 那一行写）。别做成一张打点的表格，表格读起来还是字。
+         只是给一段话配个小图标时别用它。 -->
+    <div class="things">
+      <div class="thing star">
+        <svg viewBox="0 0 200 150"><g class="hd"><rect class="w w-acc" x="30" y="20" width="140" height="110" rx="12"/><rect class="o acc" x="30" y="20" width="140" height="110" rx="12"/><rect class="o acc p" x="46" y="52" width="108" height="62" rx="6"/><path class="o acc" d="M62,84 H138"/><circle class="f-acc" cx="52" cy="36" r="4.5"/><circle class="f-acc" cx="68" cy="36" r="4.5"/></g></svg>
+        <b>烤箱</b><div class="stat"><strong>62<small>%</small></strong><span>每天烧 9 小时</span></div>
+      </div>
+      <div class="thing">
+        <svg viewBox="0 0 200 150"><g class="hd"><rect class="w w-gray" x="60" y="10" width="80" height="130" rx="10"/><rect class="o" x="60" y="10" width="80" height="130" rx="10"/><path class="o" d="M60,58 H140 M72,26 V44 M72,72 V100"/></g></svg>
+        <b>冷柜</b><div class="stat ink"><strong>27<small>%</small></strong><span>全天不断电</span></div>
+      </div>
+      <div class="thing">
+        <svg viewBox="0 0 200 150"><g class="hd"><path class="w w-sun" d="M56,84 Q56,36 100,36 Q144,36 144,84 Z"/><path class="o" d="M100,14 V34 M56,84 Q56,36 100,36 Q144,36 144,84 Z"/><path class="o mute thin" d="M72,104 L62,128 M100,106 V134 M128,104 L138,128"/></g></svg>
+        <b>灯和其他</b><div class="stat ink"><strong>11<small>%</small></strong><span>开门才用</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+</div>
+<script>
+/* 点阵和小格子：data-seg="类名:个数,…" 按顺序排；类名留空就是普通的空心点 */
+document.querySelectorAll('.dots[data-seg]').forEach(function (el) {
+  el.dataset.seg.split(',').forEach(function (s) {
+    var p = s.split(':');
+    for (var i = 0; i < +p[1]; i++) { var d = document.createElement('i'); if (p[0]) d.className = p[0]; el.appendChild(d); }
+  });
+});
+/* 手绘的第二遍：把每个 g.hd 再描一遍，只留线、不要颜色，稍微错开，看着像手画时来回描的 */
+document.querySelectorAll('svg g.hd').forEach(function (g) {
+  var c = g.cloneNode(true); c.setAttribute('class', 'hd2'); c.setAttribute('aria-hidden', 'true'); c.removeAttribute('id');
+  c.querySelectorAll('[id]').forEach(function (n) { n.removeAttribute('id'); });
+  g.after(c);
+});
+
+/* 自查：量得出来的毛病都在这里查。空数组就是没有。用 kit/check.py 跑，不用自己调。
+   它查不出「看不看得懂」，那个要看截图、要找没看过背景的读者试读。 */
+window.PageCheck = function () {
+  var out = [];
+  function txt(n) { return (n.textContent || '').replace(/\s+/g, ' ').trim(); }
+  function shown(n) { var r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0; }
+  var de = document.documentElement;
+  if (de.scrollWidth > window.innerWidth + 1) out.push('整页要横向滚动（内容宽 ' + de.scrollWidth + '，窗口 ' + window.innerWidth + '）');
+  var DRAWN = 'svg, .dots, .bar, .stack, .steps, .ring, .queue, img, canvas';
+  if (document.querySelector('.fig svg marker, .fig svg [marker-end]')) out.push('有一张图是方框加箭头的流程图：讲分几步、谁来干，画成场景图解；讲几方各管什么用简笔实物；讲先后用时间带');
+  if (!document.querySelector('.hero svg')) out.push('开头没有全页图：在总结论下面画一张图，交代全页几块内容之间的关系，别用一排文字目录');
+  if (document.querySelector('.fig table, .fig .matrix')) out.push('有一张图其实是表格：一格一格的字和点读起来还是字。几方各管什么，把每一方画成一样东西，它管的事写在下面');
+  var hero = document.querySelector('.hero svg');
+  if (hero) {
+    var ht = hero.querySelectorAll('text').length, marks = (txt(hero).match(/[①②③④⑤⑥⑦⑧⑨⑩]/g) || []).filter(function (c, i, a) { return a.indexOf(c) === i; }).length, blks = document.querySelectorAll('.blk').length;
+    if (ht > 20) out.push('开头的全页图上有 ' + ht + ' 条字：这张图只交代有哪几块、是什么关系，每块留名字和一个数');
+    if (marks && marks !== blks) out.push('开头的全页图标了 ' + marks + ' 个编号，下面实际有 ' + blks + ' 块：编号要和各块一一对应');
+  }
+  if (!document.querySelector('svg.scene')) out.push('全页没有一张场景图解：挑一块讲「一件事怎么发生」的内容，把里面的实物和场面画出来（svg 上加 class="scene"）');
+  var plain = 0, fat = 0;
+  document.querySelectorAll('.fig svg').forEach(function (svg) {
+    if (!svg.querySelector('g.hd')) plain++;
+    svg.querySelectorAll('[stroke-width], [style*="stroke-width"]').forEach(function (n) { if (parseFloat(getComputedStyle(n).strokeWidth) > 40) fat++; });
+  });
+  if (plain) out.push('有 ' + plain + ' 张图没用手绘画法：把图形放进 <g class="hd">，墨线用 class="o"，淡彩用 class="w w-acc" 这一类');
+  if (fat) out.push('有 ' + fat + ' 条线粗过 40：一个数远大于其他时别画成一大块，用小格子或折断的长条');
+  document.querySelectorAll('.blk').forEach(function (blk, i) {
+    var h2 = blk.querySelector('h2'), name = '第 ' + (i + 1) + ' 块「' + (h2 ? txt(h2).slice(0, 14) : '没有标题') + '」';
+    if (!h2) out.push(name + '：没有结论标题');
+    else if (!/[0-9０-９一二两三四五六七八九十百千万半]/.test(txt(h2))) out.push(name + '：标题里没有数，看看是不是只写了话题、没写结论');
+    var figs = blk.querySelectorAll('.fig');
+    if (!figs.length) out.push(name + '：没有图');
+    figs.forEach(function (fig, j) {
+      var which = name + ' 的第 ' + (j + 1) + ' 张图';
+      if (!fig.querySelector(DRAWN)) out.push(which + '：里面只有字，没有画出来的东西');
+      var cards = [].filter.call(fig.querySelectorAll('.hb'), function (n) { return txt(n).length > 12; }).length;
+      if (cards >= 4) out.push(which + '：是 ' + cards + ' 张带边框的文字卡片排在一起，读者还是在读字；找出这几条之间的关系（谁换成了谁、谁先谁后、各占多少）画出来');
+      /* 图里的字应该是一行一条的标注：长句多了，这张图就还是在靠文字讲 */
+      var long = [];
+      fig.querySelectorAll('*').forEach(function (n) {
+        if (n.closest('svg') || n.closest('h3')) return;
+        var own = [].filter.call(n.childNodes, function (c) { return c.nodeType === 3; }).map(function (c) { return c.textContent; }).join('').replace(/\s+/g, ' ').trim();
+        if (own.length > 40) long.push(own);
+      });
+      if (long.length >= 3) out.push(which + '：里面有 ' + long.length + ' 句超过 40 字的话（如「' + long[0].slice(0, 16) + '…」），这张图还是在靠文字讲，回去找这些话里的关系把它画出来');
+      else if (long.length) out.push(which + '：标注「' + long[0].slice(0, 16) + '…」有 ' + long[0].length + ' 字，标注要一行说完');
+      var body = fig.cloneNode(true); body.querySelectorAll('h3, .hd2').forEach(function (n) { n.remove(); });
+      var chars = txt(body).replace(/\s/g, '').length;
+      if (chars > 260) out.push(which + '：图上一共 ' + chars + ' 个字，读者是在读一张清单。把它拆成两三张图，每张只讲一件事，每一条画出它自己的那个数或那样东西');
+      if (fig.querySelector('svg:not(.scene) .dash')) out.push(which + '：虚点线只在场景图解里用（表示送到下一处）。别的图里用它连来连去，读者看不出它表示什么');
+      fig.querySelectorAll('svg').forEach(function (svg) {
+        var n = svg.querySelectorAll('text').length;
+        if (n > 22) out.push(which + '：一张图上有 ' + n + ' 条标注，读者看不出重点，留下撑住结论的那几条');
+      });
+    });
+    var inFig = 0, outFig = 0;
+    figs.forEach(function (f) { inFig += txt(f).length; });
+    blk.querySelectorAll('p, li').forEach(function (p) {
+      if (p.closest('.fig')) return;
+      var n = txt(p).length; outFig += n;
+      if (n > 110) out.push(name + '：图外有一段 ' + n + ' 字的说明「' + txt(p).slice(0, 18) + '…」，看看其中哪些能画进图里');
+    });
+    if (figs.length && outFig > inFig * 1.5 && outFig > 150) out.push(name + '：图外的字（' + outFig + '）比图里的字（' + inFig + '）多得多，这块还是在靠文字讲');
+  });
+  /* 图里的字：叠在一起、伸出图外 */
+  document.querySelectorAll('.fig svg').forEach(function (svg) {
+    var box = svg.getBoundingClientRect(), fig = svg.closest('.fig').getBoundingClientRect();
+    var ts = [].filter.call(svg.querySelectorAll('text'), shown).map(function (t) { return { r: t.getBoundingClientRect(), s: txt(t).slice(0, 12) }; });
+    ts.forEach(function (a, i) {
+      if (a.r.left < fig.left - 1 || a.r.right > fig.right + 1) out.push('图里的字「' + a.s + '」伸到卡片外面了');
+      else if (a.r.top < box.top - 24 || a.r.bottom > box.bottom + 24) out.push('图里的字「' + a.s + '」伸到图的上下边界外面了');
+      for (var j = i + 1; j < ts.length; j++) {
+        var b = ts[j], w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left), h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+        if (w > 3 && h > 3 && w * h > 0.12 * Math.min(a.r.width * a.r.height, b.r.width * b.r.height)) out.push('图里的字叠在一起了：「' + a.s + '」和「' + b.s + '」');
+      }
+    });
+  });
+  /* 图里的线从字中间穿过去 */
+  document.querySelectorAll('.fig svg').forEach(function (svg) {
+    var ts = [].filter.call(svg.querySelectorAll('text'), function (t) { return shown(t) && !t.closest('.hd2'); }).map(function (t) { return { r: t.getBoundingClientRect(), s: txt(t).slice(0, 12) }; });
+    var hit = {};
+    svg.querySelectorAll('path.o, line.o, polyline.o, path.dash, line.dash').forEach(function (p) {
+      if (p.closest('.hd2') || !p.getTotalLength || !p.getScreenCTM) return;
+      var len = p.getTotalLength(), m = p.getScreenCTM(); if (!len || !m) return;
+      for (var d = 0; d <= len; d += 4) {
+        var q = p.getPointAtLength(d), x = q.x * m.a + q.y * m.c + m.e, y = q.x * m.b + q.y * m.d + m.f;
+        ts.forEach(function (t) { if (x > t.r.left + 4 && x < t.r.right - 4 && y > t.r.top + 4 && y < t.r.bottom - 4) hit[t.s] = 1; });
+      }
+    });
+    Object.keys(hit).forEach(function (k) { out.push('图里有一条线从字中间穿过去了：「' + k + '」，把字挪开或把线绕开'); });
+  });
+  /* 卡片里的东西：伸出卡片、被截断、字太小 */
+  var small = 0;
+  document.querySelectorAll('.fig').forEach(function (fig) {
+    var fr = fig.getBoundingClientRect();
+    fig.querySelectorAll('*').forEach(function (n) {
+      if (n.closest('svg') && n.tagName !== 'svg') return;
+      if (!shown(n)) return;
+      var r = n.getBoundingClientRect(), own = [].some.call(n.childNodes, function (c) { return c.nodeType === 3 && c.textContent.trim(); });
+      if (r.right > fr.right + 1 || r.left < fr.left - 1) out.push('卡片里的「' + (txt(n).slice(0, 12) || n.className || n.tagName) + '」伸到卡片外面了');
+      if (!own) return;
+      var cs = getComputedStyle(n);
+      if (parseFloat(cs.fontSize) < 13) small++;
+      if (cs.display !== 'inline' && n.clientWidth > 0 && n.scrollWidth > n.clientWidth + 1) out.push('文字比它的格子宽，会压到旁边：「' + txt(n).slice(0, 12) + '」');
+      if (cs.whiteSpace !== 'nowrap' && r.width < parseFloat(cs.fontSize) * 3.2 && txt(n).length > 6) out.push('文字被挤成一竖条：「' + txt(n).slice(0, 12) + '」');
+    });
+  });
+  document.querySelectorAll('.fig svg text').forEach(function (t) { if (shown(t) && t.getBoundingClientRect().height < 11) small++; });
+  if (small) out.push('有 ' + small + ' 处字在屏幕上小于 13px');
+  return out.filter(function (s, i) { return out.indexOf(s) === i; });
+};
+if (new URLSearchParams(location.search).get('check')) window.addEventListener('load', function () {
+  var pre = document.createElement('pre'); pre.id = 'page-check'; pre.hidden = true;
+  pre.dataset.height = Math.ceil(document.documentElement.scrollHeight);
+  /* 每张卡片、每一块上方的空当位置，check.py 切截图时用，免得把一张图从中间劈开 */
+  pre.dataset.cuts = [].map.call(document.querySelectorAll('.blk, .wrap .fig, .two, .why'), function (n) { return Math.max(0, Math.round(n.getBoundingClientRect().top + window.scrollY - 12)); }).filter(function (y, i, a) { return a.indexOf(y) === i; }).join(',');
+  pre.textContent = JSON.stringify(window.PageCheck());
+  document.body.appendChild(pre);
+});
+
+</script>
+</body>
+</html>

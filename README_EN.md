@@ -11,6 +11,7 @@ A skill is a manual written for your agent: once it's installed, the agent follo
 | When you… | Use |
 |---|---|
 | can't get your head around a concept, or your agent dumps screens of text you can't take in | [whatis](#whatis) |
+| have a write-up, outline, or research notes and want a web page people can follow without you explaining it | [figure-page](#figure-page) |
 | get AI output you can't fault, yet can't use either | [break-ai-slop](#break-ai-slop) |
 | want your Get Notes recordings and notes copied over to your own computer | [get-biji](#get-biji) |
 | want a video, podcast, or recording on your phone turned into text | [get-biji](#get-biji) |
@@ -56,6 +57,33 @@ When you hit an unfamiliar concept, or your agent spits out a wall of text you c
 <sub>Three real outputs (click for full size): Claude Code's stale LSP snapshot problem, worktree build artifacts, and git rebase vs. merge.</sub>
 
 Adapted from ELI5 (Explain Like I'm Five), shared by [@trq212](https://x.com/trq212) at Anthropic. The original is one line: "explain like I'm someone who knows nothing about this topic, using a HTML artifact with big pictures and few words". I added layout and information-hierarchy rules on top so the results come out more consistently.
+
+<a id="figure-page"></a>
+### figure-page: turn a written document into a page people can follow on their own
+
+Hand an AI a retrospective, a talk outline, or research notes and ask for "a web page", and you usually get colored text: an icon beside every paragraph, boxes joined by arrows, and just as many words to read. figure-page makes the agent work out the content before drawing. Each section starts from a conclusion with a number in it, then the agent asks what that section is really doing (comparing amounts, ordering events, splitting a whole, or showing how one thing happens) and picks the figure that fits. The result is a single HTML file you scroll top to bottom, drawn in a hand-sketched style: thin ink lines with a light wash.
+
+<a href="./assets/figure-page-demo.jpg"><img src="./assets/figure-page-demo.jpg" alt="The example page that ships with figure-page: the books of a made-up bakery, with an overview figure, unit squares, a broken bar, a time band, a dot grid, a line chart and a scene diagram"></a>
+
+<sub>The example page that ships with the skill (a made-up bakery, text in Chinese). Click to enlarge.</sub>
+
+It watches three things that tend to go wrong:
+
+- **Whether the reader knows every word.** Before drawing, the agent lists the terms in the material and rewrites the ones the reader wouldn't know in plain language.
+- **Whether anything got dropped.** It walks the source section by section and records which figure each one went into. Anything left off the page needs a reason, and a whole section can't be dropped just because it is hard to draw.
+- **Whether the page is still explaining with text.** A bundled script, `kit/check.py`, measures what can be measured (overlapping labels, things spilling out of a card, too much text in one figure, a section with words and no drawing) and cuts the page into screen-sized screenshots for the agent to look through.
+
+```
+Turn this retrospective into a figure page. The readers are colleagues who weren't on the project.
+```
+
+Say who the readers are; it chooses words for the least technical one.
+
+The check script needs Python 3 and Chrome or Chromium on the machine, and no other packages. Without Chrome the page still gets made, but the check can't run.
+
+How it differs from whatis: whatis is for when you don't understand something and want the agent to draw it for you; figure-page is for when you already have the material and need a page for other people.
+
+How I tested it: I gave only this skill and an outline to Gemini 4 Neon, never edited the page by hand, and fixed the skill whenever the page had a problem, six rounds in all. Two weak spots remain. The check only catches what can be measured, so whether a reader actually understands the page still takes looking at the screenshots, or a trial read by someone who hasn't seen the material (a fresh agent works). And when the material lists several parallel items, it sometimes still draws them as a small icon with a few lines of text. The skill itself is written in Chinese.
 
 <a id="break-ai-slop"></a>
 ### break-ai-slop: before doing anything, work out how a real pro would do it
