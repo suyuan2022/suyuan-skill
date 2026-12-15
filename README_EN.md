@@ -83,7 +83,7 @@ The check script needs Python 3 and Chrome or Chromium on the machine, and no ot
 
 How it differs from whatis: whatis is for when you don't understand something and want the agent to draw it for you; figure-page is for when you already have the material and need a page for other people.
 
-How I tested it: I gave only this skill and an outline to Gemini 4 Neon, never edited the page by hand, and fixed the skill whenever the page had a problem, six rounds in all. Two weak spots remain. The check only catches what can be measured, so whether a reader actually understands the page still takes looking at the screenshots, or a trial read by someone who hasn't seen the material (a fresh agent works). And when the material lists several parallel items, it sometimes still draws them as a small icon with a few lines of text. The skill itself is written in Chinese.
+Two weak spots remain. The check only catches what can be measured, so whether a reader actually understands the page still takes looking at the screenshots, or a trial read by someone who hasn't seen the material (a fresh agent works). And when the material lists several parallel items, it sometimes still draws them as a small icon with a few lines of text. The skill itself is written in Chinese.
 
 <a id="break-ai-slop"></a>
 ### break-ai-slop: before doing anything, work out how a real pro would do it
