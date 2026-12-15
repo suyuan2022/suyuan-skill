@@ -10,7 +10,6 @@ Skill 就是一份写给 agent 的说明书：装上以后，你说到相关的�
 
 | 你碰到的事 | 用哪个 |
 |---|---|
-| 看不懂一个概念，或者 agent 甩过来一屏又一屏的字读不进去 | [whatis](#whatis) |
 | 手里有一份复盘、提纲或调研，想做成别人不用听讲解也看得懂的网页 | [figure-page](#figure-page) |
 | AI 交出来的东西挑不出错，可也没什么用 | [break-ai-slop](#break-ai-slop) |
 | 想把 Get 笔记里的录音和笔记整个搬到自己电脑上 | [get-biji](#get-biji) |
@@ -29,45 +28,28 @@ Skill 就是一份写给 agent 的说明书：装上以后，你说到相关的�
 npx skills add suyuan2022/suyuan-skill -g
 ```
 
-只装一个，比如 whatis：
+只装一个，比如 figure-page：
 
 ```bash
-npx skills add suyuan2022/suyuan-skill -g --skill whatis
+npx skills add suyuan2022/suyuan-skill -g --skill figure-page
 ```
 
 `-g` 是装到你的用户目录，所有项目都能用；不加就只装进当前项目。
 
 也可以把这句话直接发给你的 agent，让它自己装：
 
-> 帮我安装这个 skill：https://github.com/suyuan2022/suyuan-skill/tree/main/whatis
+> 帮我安装这个 skill：https://github.com/suyuan2022/suyuan-skill/tree/main/figure-page
 
 用不上的别装。agent 每次开工都会把装上的 skill 简介全读一遍，装多了白占它的注意力。
 
 ---
-
-<a id="whatis"></a>
-### whatis：看不懂的东西，画成图给你看
-
-碰到不熟的概念，或者 agent 吐了一大段字读不进去，叫一下 whatis。它生成一个 HTML 页面，大图为主、字很少：流程图、时序图、架构图、前后对比，哪个合适画哪个。上下文不够，它会先去翻你的文件或上网查，图里每个框都得有依据，不瞎编。
-
-```
-/whatis 美联储加息为什么会让房贷变贵
-```
-
-<a href="./assets/whatis-demo.jpg"><img src="./assets/whatis-demo.jpg" alt="whatis 的三个出图：Claude Code 的 LSP 过期快照问题、worktree 的构建产物、git rebase 和 merge 的区别"></a>
-
-<sub>三个真实出图，点开看大图：Claude Code 的 LSP 过期快照问题、worktree 的构建产物、git rebase 和 merge 的区别。</sub>
-
-改自 Anthropic 的 [@trq212](https://x.com/trq212) 分享的 ELI5（Explain Like I'm Five，像讲给五岁小孩听）。原版只有一句话，大意是「讲给一个完全不懂的人听，用一个大图多字少的 HTML 页面」。我在这上面加了排版和信息层级的要求，出图更稳。
 
 <a id="figure-page"></a>
 ### figure-page：把文字材料做成别人自己看就懂的图示网页
 
 复盘、分享提纲、调研结论，交给 AI「做成网页」，出来的常常是一页带颜色的文字：每段配个小图标，方框连着箭头，该读的字一个没少。figure-page 让 agent 先把内容想清楚再画：每一块先写出带数字的结论，再看这块是在比多少、排先后、分占比，还是讲一件事怎么发生，按这个挑图。最后交出一个 HTML 文件，竖着往下滑，细墨线加淡彩的手绘画法。
 
-<a href="./assets/figure-page-demo.jpg"><img src="./assets/figure-page-demo.jpg" alt="figure-page 自带的示范页：一家虚构面包店的账本，有全页图、小格子、折断的长条、时间带、点阵、折线和场景图解"></a>
-
-<sub>skill 自带的示范页，内容是一家虚构的面包店，点开看大图。</sub>
+<a href="./assets/figure-page-demo.jpg"><img src="./assets/figure-page-demo.jpg" alt="figure-page 自带的示范页：一家虚构面包店的账本，从上到下是全页图、一天的时间带、三道关的场景图解"></a>
 
 它盯三件容易出岔子的事：
 
@@ -82,8 +64,6 @@ npx skills add suyuan2022/suyuan-skill -g --skill whatis
 读者是谁要说清，它会按最外行的那位读者选词。
 
 自查脚本要 Python 3，电脑上要装着 Chrome 或 Chromium，不用装别的包。没有 Chrome 时页面照样能做，自查跑不了。
-
-和 whatis 的区别：whatis 是你自己看不懂一个东西，让 agent 画给你看；figure-page 是你手里已经有材料，要做成一页给别人看。
 
 现在的短板有两个。自查只管量得出来的毛病，读者看不看得懂，还得看截图，或者找一个没看过材料的人（另开一个 agent 也行）试读。材料里并列的好几条内容，它有时还是会画成小图标配几行字。
 

@@ -10,7 +10,6 @@ A skill is a manual written for your agent: once it's installed, the agent follo
 
 | When you… | Use |
 |---|---|
-| can't get your head around a concept, or your agent dumps screens of text you can't take in | [whatis](#whatis) |
 | have a write-up, outline, or research notes and want a web page people can follow without you explaining it | [figure-page](#figure-page) |
 | get AI output you can't fault, yet can't use either | [break-ai-slop](#break-ai-slop) |
 | want your Get Notes recordings and notes copied over to your own computer | [get-biji](#get-biji) |
@@ -27,45 +26,28 @@ Everything (you'll get to pick which ones):
 npx skills add suyuan2022/suyuan-skill -g
 ```
 
-Just one, e.g. whatis:
+Just one, e.g. figure-page:
 
 ```bash
-npx skills add suyuan2022/suyuan-skill -g --skill whatis
+npx skills add suyuan2022/suyuan-skill -g --skill figure-page
 ```
 
 `-g` installs to your user directory so every project can use it; without it, the skill goes into the current project only.
 
 Or send this line to your agent and let it install the skill itself:
 
-> Install this skill for me: https://github.com/suyuan2022/suyuan-skill/tree/main/whatis
+> Install this skill for me: https://github.com/suyuan2022/suyuan-skill/tree/main/figure-page
 
 Skip the ones you won't use. Your agent reads the description of every installed skill each time it starts, so extra skills just take up its attention.
 
 ---
-
-<a id="whatis"></a>
-### whatis: turn what you don't understand into pictures
-
-When you hit an unfamiliar concept, or your agent spits out a wall of text you can't take in, call whatis. It builds an HTML page that's mostly big diagrams with very little text: flowcharts, sequence diagrams, architecture diagrams, before/after comparisons, whichever fits. If it doesn't have enough context, it goes through your files or searches the web first. Every box in a diagram has to be backed by something; nothing is made up.
-
-```
-/whatis why rate hikes make mortgages more expensive
-```
-
-<a href="./assets/whatis-demo.jpg"><img src="./assets/whatis-demo.jpg" alt="Three whatis pages: Claude Code's stale LSP snapshot problem, worktree build artifacts, and git rebase vs. merge"></a>
-
-<sub>Three real outputs (click for full size): Claude Code's stale LSP snapshot problem, worktree build artifacts, and git rebase vs. merge.</sub>
-
-Adapted from ELI5 (Explain Like I'm Five), shared by [@trq212](https://x.com/trq212) at Anthropic. The original is one line: "explain like I'm someone who knows nothing about this topic, using a HTML artifact with big pictures and few words". I added layout and information-hierarchy rules on top so the results come out more consistently.
 
 <a id="figure-page"></a>
 ### figure-page: turn a written document into a page people can follow on their own
 
 Hand an AI a retrospective, a talk outline, or research notes and ask for "a web page", and you usually get colored text: an icon beside every paragraph, boxes joined by arrows, and just as many words to read. figure-page makes the agent work out the content before drawing. Each section starts from a conclusion with a number in it, then the agent asks what that section is really doing (comparing amounts, ordering events, splitting a whole, or showing how one thing happens) and picks the figure that fits. The result is a single HTML file you scroll top to bottom, drawn in a hand-sketched style: thin ink lines with a light wash.
 
-<a href="./assets/figure-page-demo.jpg"><img src="./assets/figure-page-demo.jpg" alt="The example page that ships with figure-page: the books of a made-up bakery, with an overview figure, unit squares, a broken bar, a time band, a dot grid, a line chart and a scene diagram"></a>
-
-<sub>The example page that ships with the skill (a made-up bakery, text in Chinese). Click to enlarge.</sub>
+<a href="./assets/figure-page-demo.jpg"><img src="./assets/figure-page-demo.jpg" alt="The example page that ships with figure-page: the books of a made-up bakery, showing the overview figure, a time band of one day, and a scene diagram of three checks"></a>
 
 It watches three things that tend to go wrong:
 
@@ -80,8 +62,6 @@ Turn this retrospective into a figure page. The readers are colleagues who weren
 Say who the readers are; it chooses words for the least technical one.
 
 The check script needs Python 3 and Chrome or Chromium on the machine, and no other packages. Without Chrome the page still gets made, but the check can't run.
-
-How it differs from whatis: whatis is for when you don't understand something and want the agent to draw it for you; figure-page is for when you already have the material and need a page for other people.
 
 Two weak spots remain. The check only catches what can be measured, so whether a reader actually understands the page still takes looking at the screenshots, or a trial read by someone who hasn't seen the material (a fresh agent works). And when the material lists several parallel items, it sometimes still draws them as a small icon with a few lines of text. The skill itself is written in Chinese.
 
