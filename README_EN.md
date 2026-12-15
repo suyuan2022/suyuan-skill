@@ -11,7 +11,6 @@ A skill is a manual written for your agent: once it's installed, the agent follo
 | When you… | Use |
 |---|---|
 | have a write-up, outline, or research notes and want a web page people can follow without you explaining it | [figure-page](#figure-page) |
-| get AI output you can't fault, yet can't use either | [break-ai-slop](#break-ai-slop) |
 | want your Get Notes recordings and notes copied over to your own computer | [get-biji](#get-biji) |
 | want a video, podcast, or recording on your phone turned into text | [get-biji](#get-biji) |
 | see Claude Code, Codex, or Antigravity burn tens of thousands of tokens before your first message is answered, and want to know where they go | [save-my-tokens](#save-my-tokens) |
@@ -64,26 +63,6 @@ Say who the readers are; it chooses words for the least technical one.
 The check script needs Python 3 and Chrome or Chromium on the machine, and no other packages. Without Chrome the page still gets made, but the check can't run.
 
 Two weak spots remain. The check only catches what can be measured, so whether a reader actually understands the page still takes looking at the screenshots, or a trial read by someone who hasn't seen the material (a fresh agent works). And when the material lists several parallel items, it sometimes still draws them as a small icon with a few lines of text. The skill itself is written in Chinese.
-
-<a id="break-ai-slop"></a>
-### break-ai-slop: before doing anything, work out how a real pro would do it
-
-AI output is often hard to fault, yet anyone could have written it. break-ai-slop makes the AI answer four questions before it starts:
-
-1. In the real world, who does this best, and in what setting?
-2. When a beginner or an AI gets it wrong, what does the result look like?
-3. If every common mistake is avoided and it's still wrong, what's the root cause?
-4. So what's the one constraint that actually decides success?
-
-Only then does it get to work. I asked it to write an opening-day WeChat Moments post for a 20 m² bakery at the gate of an old residential compound in Hangzhou. Here's what it worked out before writing (translated from its Chinese output):
-
-> Not "a copywriting expert", but someone who has run a small shop at a compound gate for a few years and won their first regulars through their own Moments posts.
->
-> …Even with good writing, it can still fail, because the goal is wrong. This post isn't after likes; it needs people within a kilometre to actually walk in and buy something next Saturday, and then make it a habit. There's also a hidden constraint: a 20 m² shop can't hold many people, so the post should spread visits out.
-
-How to call it: add "don't phone this in, think it through first" before your task, or type `/break-ai-slop`.
-
-It's for work with no single right answer: writing, plans, judgment calls. For looking up a fact or fixing a typo, skip it; its output runs about twice as long.
 
 <a id="get-biji"></a>
 ### get-biji: move your Get Notes onto your computer, and use its minutes for transcripts
